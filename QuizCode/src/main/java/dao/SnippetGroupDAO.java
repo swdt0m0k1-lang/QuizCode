@@ -1,0 +1,89 @@
+package dao;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+
+import model.SnippetGroup;
+import util.DbUtil;
+
+public class SnippetGroupDAO {
+
+	/** 最新のグループを取得（削除されていない） */
+	public SnippetGroup findLatestGroupNotDeleted() throws SQLException {
+		String sql = "SELECT id, title, created_at, deleted "
+				+ "FROM snippet_groups WHERE deleted = FALSE "
+				+ "ORDER BY id DESC LIMIT 1";
+
+		try (Connection conn = DbUtil.getConnection();
+				PreparedStatement ps = conn.prepareStatement(sql);
+				ResultSet rs = ps.executeQuery()) {
+
+			if (rs.next()) {
+				return new SnippetGroup(
+						rs.getInt("id"),
+						rs.getString("title"),
+						rs.getBoolean("deleted"),
+						rs.getTimestamp("created_at"));
+			}
+		}
+
+		return null; // データなし
+	}
+
+	/** ID指定でグループ取得 */
+	public SnippetGroup findById(int id) throws SQLException {
+		String sql = "SELECT id, title, created_at, deleted FROM snippet_groups WHERE id = ?";
+
+		try (Connection conn = DbUtil.getConnection();
+				PreparedStatement ps = conn.prepareStatement(sql)) {
+
+			ps.setInt(1, id);
+
+			try (ResultSet rs = ps.executeQuery()) {
+				if (rs.next()) {
+					return new SnippetGroup(
+							rs.getInt("id"),
+							rs.getString("title"),
+							rs.getBoolean("deleted"),
+							rs.getTimestamp("created_at"));
+				}
+			}
+		}
+
+		return null;
+	}
+
+	/** 新しいグループを作成して自動採番 ID を返す */
+	public int insertGroup(String title) throws SQLException {
+		String sql = "INSERT INTO snippet_groups(title, deleted, created_at) VALUES (?, FALSE, CURRENT_TIMESTAMP())";
+
+		try (Connection conn = DbUtil.getConnection();
+				PreparedStatement ps = conn.prepareStatement(sql, PreparedStatement.RETURN_GENERATED_KEYS)) {
+
+			ps.setString(1, title);
+			ps.executeUpdate();
+
+			try (ResultSet rs = ps.getGeneratedKeys()) {
+				if (rs.next()) {
+					return rs.getInt(1);
+				}
+			}
+		}
+
+		throw new SQLException("グループ登録に失敗しました");
+	}
+
+	/** 論理削除 */
+	public void deleteGroup(int groupId) throws SQLException {
+		String sql = "UPDATE snippet_groups SET deleted = TRUE WHERE id = ?";
+
+		try (Connection conn = DbUtil.getConnection();
+				PreparedStatement ps = conn.prepareStatement(sql)) {
+
+			ps.setInt(1, groupId);
+			ps.executeUpdate();
+		}
+	}
+}

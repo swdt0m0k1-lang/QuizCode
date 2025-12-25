@@ -1,0 +1,75 @@
+package dao;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+
+import model.CodeSnippet;
+import util.DbUtil;
+
+public class CodeSnippetDAO {
+
+	/** groupId に紐づくコードスニペット一覧取得（削除されていないもののみ） */
+	public List<CodeSnippet> findByGroupIdNotDeleted(int groupId) throws SQLException {
+		List<CodeSnippet> list = new ArrayList<>();
+		String sql = "SELECT id, group_id, title, code, deleted, created_at, updated_at "
+				+ "FROM code_snippets WHERE group_id = ? AND deleted = FALSE ORDER BY id";
+
+		try (Connection conn = DbUtil.getConnection();
+				PreparedStatement ps = conn.prepareStatement(sql)) {
+
+			ps.setInt(1, groupId);
+
+			try (ResultSet rs = ps.executeQuery()) {
+				while (rs.next()) {
+					list.add(new CodeSnippet(
+							rs.getInt("id"),
+							rs.getInt("group_id"),
+							rs.getString("title"),
+							rs.getString("code"),
+							rs.getBoolean("deleted"),
+							rs.getTimestamp("created_at"),
+							rs.getTimestamp("updated_at")));
+				}
+			}
+		}
+
+		return list;
+	}
+
+	/** コードスニペット登録 */
+	public void insert(CodeSnippet snippet) throws SQLException {
+		String sql = "INSERT INTO code_snippets(group_id, title, code, deleted, created_at, updated_at) "
+				+ "VALUES (?, ?, ?, FALSE, CURRENT_TIMESTAMP(), CURRENT_TIMESTAMP())";
+
+		try (Connection conn = DbUtil.getConnection();
+				PreparedStatement ps = conn.prepareStatement(sql, PreparedStatement.RETURN_GENERATED_KEYS)) {
+
+			ps.setInt(1, snippet.getGroupId());
+			ps.setString(2, snippet.getTitle());
+			ps.setString(3, snippet.getCode());
+			ps.executeUpdate();
+
+			try (ResultSet rs = ps.getGeneratedKeys()) {
+				if (rs.next()) {
+					snippet.setId(rs.getInt(1));
+				}
+			}
+		}
+	}
+
+	/** 論理削除 */
+	public void deleteSnippet(int id) throws SQLException {
+		String sql = "UPDATE code_snippets SET deleted = TRUE, updated_at = CURRENT_TIMESTAMP() WHERE id = ?";
+
+		try (Connection conn = DbUtil.getConnection();
+				PreparedStatement ps = conn.prepareStatement(sql)) {
+
+			ps.setInt(1, id);
+			ps.executeUpdate();
+		}
+	}
+}
