@@ -5,6 +5,8 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
 
 import model.SnippetGroup;
 import util.DbUtil;
@@ -22,11 +24,7 @@ public class SnippetGroupDAO {
 				ResultSet rs = ps.executeQuery()) {
 
 			if (rs.next()) {
-				return new SnippetGroup(
-						rs.getInt("id"),
-						rs.getString("title"),
-						rs.getBoolean("deleted"),
-						rs.getTimestamp("created_at"));
+				return mapRow(rs);
 			}
 		}
 		return null;
@@ -42,11 +40,7 @@ public class SnippetGroupDAO {
 			ps.setInt(1, id);
 			try (ResultSet rs = ps.executeQuery()) {
 				if (rs.next()) {
-					return new SnippetGroup(
-							rs.getInt("id"),
-							rs.getString("title"),
-							rs.getBoolean("deleted"),
-							rs.getTimestamp("created_at"));
+					return mapRow(rs);
 				}
 			}
 		}
@@ -75,24 +69,7 @@ public class SnippetGroupDAO {
 
 	/** 新しいグループを作成して ID を返す（タイトルなし用） */
 	public int insertAndGetId(String title) throws SQLException {
-
-		String sql = "INSERT INTO snippet_groups(title, deleted, created_at) " +
-				"VALUES (?, FALSE, CURRENT_TIMESTAMP)";
-
-		try (Connection conn = DbUtil.getConnection();
-				PreparedStatement ps = conn.prepareStatement(sql, PreparedStatement.RETURN_GENERATED_KEYS)) {
-
-			ps.setString(1, title);
-			ps.executeUpdate();
-
-			try (ResultSet rs = ps.getGeneratedKeys()) {
-				if (rs.next()) {
-					return rs.getInt(1);
-				}
-			}
-		}
-
-		throw new SQLException("グループIDの取得に失敗しました");
+		return insertGroup(title); // insertGroup と同じ処理で統一
 	}
 
 	/** 論理削除 */
@@ -105,5 +82,30 @@ public class SnippetGroupDAO {
 			ps.setInt(1, groupId);
 			ps.executeUpdate();
 		}
+	}
+
+	/** ★全グループ取得（削除済含む） */
+	public List<SnippetGroup> findAllGroups() throws SQLException {
+		List<SnippetGroup> list = new ArrayList<>();
+		String sql = "SELECT id, title, created_at, deleted FROM snippet_groups ORDER BY id";
+
+		try (Connection conn = DbUtil.getConnection();
+				PreparedStatement ps = conn.prepareStatement(sql);
+				ResultSet rs = ps.executeQuery()) {
+
+			while (rs.next()) {
+				list.add(mapRow(rs));
+			}
+		}
+		return list;
+	}
+
+	/** 共通マッピング */
+	private SnippetGroup mapRow(ResultSet rs) throws SQLException {
+		return new SnippetGroup(
+				rs.getInt("id"),
+				rs.getString("title"),
+				rs.getBoolean("deleted"),
+				rs.getTimestamp("created_at"));
 	}
 }

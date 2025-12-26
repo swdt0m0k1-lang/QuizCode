@@ -1,130 +1,95 @@
 <%@ page contentType="text/html; charset=UTF-8"%>
 <%@ page import="java.util.List"%>
+<%@ page import="java.util.Map"%>
 <%@ page import="model.CodeSnippet"%>
+<%@ page import="model.SnippetGroup"%>
 <%@ page import="util.HtmlEscapeUtil"%>
 
 <!DOCTYPE html>
 <html>
 <head>
 <meta charset="UTF-8">
-<title>コードスニペット登録ページ</title>
+<title>コードスニペット管理（入力＋ホイール）</title>
 
-<!-- 統一CSS -->
-<link rel="stylesheet"
-	href="${pageContext.request.contextPath}/css/layout-all.css">
+<!-- 統合CSS -->
+<link rel="stylesheet" href="${pageContext.request.contextPath}/css/layout-all.css">
 
-<!-- JS（左右・上下リサイズ＋追加） -->
-<script src="${pageContext.request.contextPath}/js/resizer.js"></script>
+<!-- 統合JS -->
+<script src="${pageContext.request.contextPath}/js/snippet-manager.js"></script>
 
 </head>
-
 <body>
 
-	<div class="page">
+<div class="page">
 
-		<form action="CodeFormRegisterServlet" method="post"
-			style="display: contents;">
+    <!-- 登録フォーム -->
+    <form action="CodeFormRegisterServlet" method="post">
+        <div class="group-title-area">
+            <input type="text" name="groupTitle" placeholder="グループ名を入力" required>
+        </div>
+        <div class="code-area">
+            <div class="code-columns" id="input-columns">
+                <div class="code-column">
+                    <input type="text" name="title" placeholder="タイトル">
+                    <textarea name="code"></textarea>
+                </div>
+            </div>
+        </div>
+        <div class="resizer"></div>
+        <div class="editor-actions">
+            <button type="button" onclick="addCodeBlock()">ブロック追加</button>
+            <button type="submit">登録</button>
+        </div>
+    </form>
 
-			<!-- ★ グループ名 -->
-			<div class="group-title-area">
-				<input type="text" name="groupTitle" placeholder="グループ名を入力" required>
-			</div>
+    <!-- グループ選択（入力＋ホイール） -->
+    <div class="picker-container">
+        <label for="group-picker">グループ:</label>
+        <input type="number" id="group-picker" min="1" placeholder="ID入力またはホイールで選択" value="">
+        <div id="hint">入力が空のとき、ホイールでグループIDを選択できます</div>
+        <div id="selected-group">選択中: -</div>
+    </div>
 
-			<!-- 上：入力エリア -->
-			<div class="code-area">
-				<div class="code-columns" id="input-columns">
+    <!-- グループ表示エリア -->
+    <div id="group-container">
+        <%
+        List<SnippetGroup> allGroups = (List<SnippetGroup>) request.getAttribute("allGroups");
+        Map<Integer, List<CodeSnippet>> groupedSnippets = (Map<Integer, List<CodeSnippet>>) request.getAttribute("groupedSnippets");
+        if (allGroups != null) {
+            for (SnippetGroup group : allGroups) {
+                List<CodeSnippet> snippets = groupedSnippets != null ? groupedSnippets.get(group.getId()) : null;
+        %>
+        <div class="snippet-group" data-id="<%=group.getId()%>">
+            <div class="group-title">
+                <%=HtmlEscapeUtil.escapeAndNormalize(group.getTitle())%>
+                <% if (group.isDeleted()) { %>
+                    <span class="deleted">(削除済)</span>
+                <% } %>
+            </div>
 
-					<div class="code-column">
-						<input type="text" name="title" placeholder="タイトル">
-						<textarea name="code"></textarea>
-					</div>
+            <% if (snippets != null && !snippets.isEmpty()) { %>
+            <div class="code-columns">
+                <% for (CodeSnippet s : snippets) { %>
+                <div class="code-column">
+                    <h4>
+                        <%=HtmlEscapeUtil.escapeAndNormalize(s.getTitle())%>
+                        <% if (s.isDeleted()) { %>
+                            <span class="deleted">(削除済)</span>
+                        <% } %>
+                    </h4>
+                    <pre class="code-box"><code><%=HtmlEscapeUtil.escapeAndNormalize(s.getCode())%></code></pre>
+                </div>
+                <div class="column-resizer"></div>
+                <% } %>
+            </div>
+            <% } else { %>
+                <p>このグループにはスニペットがありません</p>
+            <% } %>
+        </div>
+        <% } } %>
+    </div>
 
-					<div class="column-resizer"></div>
-
-					<div class="code-column">
-						<input type="text" name="title" placeholder="タイトル">
-						<textarea name="code"></textarea>
-					</div>
-
-				</div>
-			</div>
-
-			<div class="resizer"></div>
-
-			<div class="editor-actions">
-				<button type="button" onclick="addCodeBlock()">ブロック追加</button>
-				<button type="submit">登録</button>
-			</div>
-
-		</form>
-
-
-
-		<!-- 表示エリア -->
-		<div class="snippet-area">
-
-			<%
-			List<CodeSnippet> snippets = (List<CodeSnippet>) request.getAttribute("codeSnippets");
-
-			if (snippets != null && !snippets.isEmpty()) {
-
-				int currentGroupId = -1;
-				boolean firstInGroup = true;
-
-				for (CodeSnippet snippet : snippets) {
-
-					if (currentGroupId != snippet.getGroupId()) {
-
-				if (currentGroupId != -1) {
-			%>
-		</div>
-	</div>
-	<%
-	}
-
-	currentGroupId = snippet.getGroupId();
-	firstInGroup = true;
-	%>
-	<div class="snippet-group">
-		<h3>
-			グループ
-			<%=snippet.getGroupId()%></h3>
-		<div class="code-columns">
-			<%
-			}
-
-			if (!firstInGroup) {
-			%>
-			<div class="column-resizer"></div>
-			<%
-			}
-			%>
-			<div class="code-column">
-				<strong> <%=HtmlEscapeUtil.escapeAndNormalize(snippet.getTitle())%>
-				</strong>
-				<pre class="code-box">
-					<code>
-<%=HtmlEscapeUtil.escapeAndNormalize(snippet.getCode())%>
-                    </code>
-				</pre>
-			</div>
-			<%
-			firstInGroup = false;
-			}
-			%>
-		</div>
-	</div>
-	<%
-} else {
-%>
-	<p>データがありません</p>
-	<%
-}
-%>
-
-	</div>
-
-	</div>
+</div>
 
 </body>
 </html>

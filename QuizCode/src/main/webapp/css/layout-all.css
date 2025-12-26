@@ -1,76 +1,90 @@
 /* ==================================================
    1. ベース（html / body / 共通）
 ================================================== */
-html, body {
-    height: 100%;
-    margin: 0;
-    overflow: hidden;
+html,
+body {
+	height: 100%;
+	margin: 0;
+	overflow: hidden;
+	font-family: ui-sans-serif, Arial, sans-serif;
+	background: #f9f9f9;
 }
 
-/* ページ全体レイアウト */
 .page {
-    height: 100vh;
-    display: flex;
-    flex-direction: column;
+	height: 100vh;
+	display: flex;
+	flex-direction: column;
 }
 
 /* ==================================================
    2. 上部：コードエリア全体
 ================================================== */
+/* グループ名入力欄の統一スタイル */
+.group-title-area input[type="text"] {
+	width: 200px;
+	/* 横幅をID入力欄と同じに */
+	height: 36px;
+	/* 高さをID入力欄と同じに */
+	font-size: 16px;
+	/* 文字を見やすく */
+	padding: 4px 8px;
+	border-radius: 6px;
+	border: 1px solid #ccc;
+}
+
+
 .code-area {
-    height: 55%;              /* 初期高さ */
-    display: flex;
-    flex-direction: column;
-    background: #fafafa;
-    overflow: hidden;
+	height: 55%;
+	display: flex;
+	flex-direction: column;
+	background: #fafafa;
+	overflow: hidden;
 }
 
-/* コード列ラッパー */
 .code-columns {
-    flex: 1;
-    display: flex;
-    padding: 16px;
-    gap: 0;                   /* リサイザー前提 */
-    overflow: hidden;
+	flex: 1;
+	display: flex;
+	padding: 16px;
+	gap: 8px;
+	overflow: hidden;
 }
 
-/* 各コード列 */
 .code-column {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    min-width: 50px;
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	min-width: 50px;
 }
 
-/* 入力系（input / textarea） */
 .code-column input,
 .code-column textarea {
-    font-family: ui-monospace, Consolas, monospace;
-    font-size: 14px;
-    border: 1px solid #ccc;
-    padding: 6px;
+	font-family: ui-monospace, Consolas, monospace;
+	font-size: 14px;
+	border: 1px solid #ccc;
+	padding: 6px;
+	border-radius: 4px;
 }
 
 .code-column textarea {
-    flex: 1;
-    margin-top: 4px;
-    resize: none;
+	flex: 1;
+	margin-top: 4px;
+	resize: none;
 }
 
 /* ==================================================
    3. コード表示ボックス（教材・スニペット用）
 ================================================== */
 .code-box {
-    flex: 1;
-    background: #f7f7f8;
-    border-radius: 8px;
-    padding: 14px 18px;
-    font-family: ui-monospace, Consolas, monospace;
-    font-size: 13px;
-    line-height: 1.6;
-    overflow: auto;
-    white-space: pre;
-    border: 1px solid #eee;
+	flex: 1;
+	background: #f7f7f8;
+	border-radius: 8px;
+	padding: 14px 18px;
+	font-family: ui-monospace, Consolas, monospace;
+	font-size: 13px;
+	line-height: 1.6;
+	overflow: auto;
+	white-space: pre;
+	border: 1px solid #eee;
 }
 
 /* ==================================================
@@ -78,76 +92,221 @@ html, body {
 ================================================== */
 .resizer,
 .column-resizer {
-    background: #eee;
-    background-image: linear-gradient(
-        to right,
-        transparent,
-        rgba(0,0,0,0.05),
-        transparent
-    );
-    transition: background 0.1s;
-    flex-shrink: 0;
+	background: #eee;
+	background-image: linear-gradient(to right, transparent, rgba(0, 0, 0, 0.05), transparent);
+	transition: background 0.1s;
+	flex-shrink: 0;
 }
 
-/* 上下リサイズ */
 .resizer {
-    height: 6px;
-    cursor: row-resize;
-    border-top: 1px solid #ddd;
-    border-bottom: 1px solid #ddd;
+	height: 6px;
+	cursor: row-resize;
+	border-top: 1px solid #ddd;
+	border-bottom: 1px solid #ddd;
 }
 
-/* 左右リサイズ */
 .column-resizer {
-    width: 6px;
-    cursor: col-resize;
-    border-left: 1px solid #ddd;
-    border-right: 1px solid #ddd;
+	width: 6px;
+	cursor: col-resize;
+	border-left: 1px solid #ddd;
+	border-right: 1px solid #ddd;
 }
 
-/* ホバー時 */
 .resizer:hover,
 .column-resizer:hover {
-    background: #cbdcf0;
+	background: #cbdcf0;
 }
 
-/* ドラッグ中 */
 .resizing-active {
-    user-select: none !important;
-    -webkit-user-select: none;
-    cursor: grabbing !important;
+	user-select: none !important;
+	-webkit-user-select: none;
+	cursor: grabbing !important;
 }
 
 /* ==================================================
-   5. 下部：クイズエリア
+   5. 下部：表示エリア（スニペット）
 ================================================== */
-.quiz-area {
-    flex: 1;
-    overflow: auto;
-    padding: 16px;
-    background: #ffffff;
-}
-
-/* ==================================================
-   6. スニペット構造（複数コード横並び）
-================================================== */
-/* 下：表示エリア */
 .snippet-area {
-    flex: 1 1 auto;     
-    overflow: auto;
+	flex: 1 1 auto;
+	overflow: auto;
+	margin-top: 20px;
+	padding: 10px;
+	background: #fff;
+	position: relative;
+	min-height: 200px;
 }
+
 .snippet-group {
-    display: flex;
-    gap: 0;
-    margin-bottom: 30px;
-    min-height: 100px;
+	display: none;
+	/* 初期非表示 */
+	flex-direction: column;
+	gap: 10px;
+	margin-bottom: 30px;
+	min-height: 100px;
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 0.2s;
+}
+
+.snippet-group.active {
+	display: flex;
+	/* 表示切替時に確実にflex */
+	opacity: 1;
+	pointer-events: auto;
+}
+
+.snippet-item.deleted {
+	opacity: 0.5;
+}
+
+.deleted-label,
+.deleted {
+	color: #c00;
+	font-weight: bold;
+	font-size: 0.9em;
+	margin-left: 6px;
+}
+
+/* 選択中スニペット詳細 */
+#snippet-display {
+	margin-top: 10px;
+	border: 1px solid #ccc;
+	padding: 10px;
+	background: #fafafa;
+}
+
+#snippet-title {
+	font-weight: bold;
+}
+
+#snippet-code {
+	white-space: pre-wrap;
+	font-family: ui-monospace, Consolas, monospace;
+	font-size: 13px;
+	line-height: 1.5;
+	padding: 8px;
+	border: 1px solid #eee;
+	border-radius: 6px;
+	background: #f7f7f8;
+}
+
+/* 選択中グループラベル（ホイールスクロール用） */
+#selected-group {
+	font-weight: bold;
+	margin-top: 5px;
+	text-align: left;
+	margin-left: 0;
 }
 
 /* ==================================================
-   7. その他UI
+   6. ボタン・フォーム
 ================================================== */
 button {
-    margin-top: 8px;
-    padding: 6px 12px;
-    cursor: pointer;
+	margin-top: 8px;
+	padding: 6px 12px;
+	cursor: pointer;
+	border-radius: 4px;
+	border: 1px solid #ccc;
+	background: #f0f0f0;
+	transition: background 0.2s;
+}
+
+button:hover {
+	background: #e0e0ff;
+}
+
+/* ==================================================
+   7. ドラムロール風セレクトボックス
+================================================== */
+.picker-container {
+	display: flex;
+	flex-direction: column;
+	/* 縦に積む */
+	gap: 4px;
+	/* 要素間の余白 */
+	background: #f0f2f5;
+	padding: 10px;
+	border-radius: 8px;
+}
+
+/* 数値入力欄の調整 */
+#group-picker {
+	width: 250px;
+	/* 幅を「ID入力～」に揃える */
+	height: 36px;
+	/* 少し高くしてマウスカーソルが置きやすく */
+	font-size: 16px;
+	/* 文字も少し大きめにして見やすく */
+	padding: 4px 8px;
+	border-radius: 6px;
+	border: 1px solid #ccc;
+}
+
+#hint {
+	font-size: 0.85em;
+	color: #666;
+}
+
+
+.picker-group {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+}
+
+.picker-group label {
+	font-size: 12px;
+	color: #666;
+	margin-bottom: 5px;
+}
+
+.drum-picker {
+	appearance: none;
+	-webkit-appearance: none;
+	background: #ffffff;
+	border: 1px solid #d1d1d1;
+	border-radius: 8px;
+	padding: 10px 40px 10px 15px;
+	font-size: 16px;
+	cursor: pointer;
+	box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.1);
+	background-image: linear-gradient(45deg, transparent 50%, gray 50%), linear-gradient(135deg, gray 50%, transparent 50%);
+	background-position: calc(100% - 20px) calc(1em + 2px), calc(100% - 15px) calc(1em + 2px);
+	background-size: 5px 5px, 5px 5px;
+	background-repeat: no-repeat;
+	min-width: 200px;
+	text-align: center;
+}
+
+.drum-picker:focus {
+	outline: none;
+	border-color: #007bff;
+	box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.25);
+}
+
+/* ==================================================
+   8. 表示カード
+================================================== */
+.display-card {
+	margin-top: 20px;
+	background: #fff;
+	border: 1px solid #e0e0e0;
+	border-radius: 8px;
+	box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+}
+
+.display-header {
+	padding: 15px;
+	border-bottom: 1px solid #f0f0f0;
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+}
+
+.status-badge.deleted {
+	background: #ffebee;
+	color: #c62828;
+	padding: 2px 8px;
+	border-radius: 4px;
+	font-size: 12px;
 }
