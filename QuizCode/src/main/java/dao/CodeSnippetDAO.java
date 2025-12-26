@@ -61,6 +61,16 @@ public class CodeSnippetDAO {
 		}
 	}
 
+	public int getNextGroupId() throws SQLException {
+		String sql = "SELECT COALESCE(MAX(group_id), 0) + 1 FROM code_snippets";
+		try (Connection conn = DbUtil.getConnection();
+				PreparedStatement ps = conn.prepareStatement(sql);
+				ResultSet rs = ps.executeQuery()) {
+			rs.next();
+			return rs.getInt(1);
+		}
+	}
+
 	/** 論理削除 */
 	public void deleteSnippet(int id) throws SQLException {
 		String sql = "UPDATE code_snippets SET deleted = TRUE, updated_at = CURRENT_TIMESTAMP() WHERE id = ?";

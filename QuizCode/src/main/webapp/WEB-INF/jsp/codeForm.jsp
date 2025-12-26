@@ -22,8 +22,13 @@
 
 	<div class="page">
 
-		<form action="CodeSnippetRegisterServlet" method="post"
+		<form action="CodeFormRegisterServlet" method="post"
 			style="display: contents;">
+
+			<!-- ★ グループ名 -->
+			<div class="group-title-area">
+				<input type="text" name="groupTitle" placeholder="グループ名を入力" required>
+			</div>
 
 			<!-- 上：入力エリア -->
 			<div class="code-area">
@@ -44,16 +49,16 @@
 				</div>
 			</div>
 
-			<!-- 上下リサイザー -->
 			<div class="resizer"></div>
 
-			<!-- 操作ボタン -->
 			<div class="editor-actions">
 				<button type="button" onclick="addCodeBlock()">ブロック追加</button>
 				<button type="submit">登録</button>
 			</div>
 
 		</form>
+
+
 
 		<!-- 表示エリア -->
 		<div class="snippet-area">

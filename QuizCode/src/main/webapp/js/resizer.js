@@ -1,92 +1,68 @@
-/**
- * =====================================================
- * Resizer Utilities（統一版）
- *  - 左右カラムリサイズ
- *  - 上下エリアリサイズ
- *  - 動的追加にも対応
- * =====================================================
- */
-
-const MIN_COLUMN_WIDTH = 50;
-
-/* ==============================
- * 左右リサイズ（column-resizer）
- * ============================== */
-function initColumnResizers(root = document) {
-    root.querySelectorAll('.column-resizer').forEach(resizer => {
+// ===============================
+// 左右リサイズ（汎用）
+// ===============================
+function initColumnResizers() {
+    document.querySelectorAll('.column-resizer').forEach(resizer => {
         if (resizer.dataset.initialized) return;
-        resizer.dataset.initialized = 'true';
+        resizer.dataset.initialized = true;
 
-        let dragging = false;
-        let startX = 0;
-        let leftCol, rightCol;
+        let dragging = false, prevX = 0, leftCol, rightCol;
 
         resizer.addEventListener('mousedown', e => {
+            dragging = true;
+            prevX = e.clientX;
             leftCol = resizer.previousElementSibling;
             rightCol = resizer.nextElementSibling;
-            if (!leftCol || !rightCol) return;
-
-            dragging = true;
-            startX = e.clientX;
-
-            document.body.classList.add('resizing-active');
             document.body.style.cursor = 'col-resize';
+            document.body.style.userSelect = 'none';
         });
 
         document.addEventListener('mousemove', e => {
             if (!dragging) return;
 
-            const dx = e.clientX - startX;
-            const leftWidth = leftCol.offsetWidth + dx;
-            const rightWidth = rightCol.offsetWidth - dx;
+            const deltaX = e.clientX - prevX;
+            const leftWidth = leftCol.offsetWidth + deltaX;
+            const rightWidth = rightCol.offsetWidth - deltaX;
 
-            if (leftWidth < MIN_COLUMN_WIDTH || rightWidth < MIN_COLUMN_WIDTH) {
-                return;
-            }
+            if (leftWidth < 80 || rightWidth < 80) return;
 
             leftCol.style.flex = `0 0 ${leftWidth}px`;
             rightCol.style.flex = `0 0 ${rightWidth}px`;
-            startX = e.clientX;
+
+            prevX = e.clientX;
         });
 
         document.addEventListener('mouseup', () => {
-            if (!dragging) return;
             dragging = false;
-
-            document.body.classList.remove('resizing-active');
             document.body.style.cursor = '';
+            document.body.style.userSelect = '';
         });
     });
 }
 
-/* ==============================
- * 上下リサイズ（resizer）
- * ============================== */
+// ===============================
+// 上下リサイズ
+// ===============================
 function initVerticalResizer() {
     const resizer = document.querySelector('.resizer');
     const codeArea = document.querySelector('.code-area');
     const page = document.querySelector('.page');
 
-    if (!resizer || !codeArea || !page) return;
-
-    let dragging = false;
-    let startY = 0;
-    let startHeight = 0;
+    let isDragging = false, startY = 0, startHeight = 0;
 
     resizer.addEventListener('mousedown', e => {
-        dragging = true;
+        isDragging = true;
         startY = e.clientY;
         startHeight = codeArea.offsetHeight;
-
-        document.body.classList.add('resizing-active');
         document.body.style.cursor = 'row-resize';
+        document.body.style.userSelect = 'none';
     });
 
     document.addEventListener('mousemove', e => {
-        if (!dragging) return;
+        if (!isDragging) return;
 
-        const dy = e.clientY - startY;
-        let newHeight = startHeight + dy;
+        const deltaY = e.clientY - startY;
+        let newHeight = startHeight + deltaY;
 
         const min = page.clientHeight * 0.15;
         const max = page.clientHeight * 0.85;
@@ -94,55 +70,58 @@ function initVerticalResizer() {
         if (newHeight < min) newHeight = min;
         if (newHeight > max) newHeight = max;
 
-        codeArea.style.height = `${newHeight}px`;
+        codeArea.style.height = newHeight + 'px';
     });
 
     document.addEventListener('mouseup', () => {
-        if (!dragging) return;
-        dragging = false;
-
-        document.body.classList.remove('resizing-active');
+        isDragging = false;
         document.body.style.cursor = '';
+        document.body.style.userSelect = '';
     });
 }
 
-/* ==============================
- * ブロック追加（編集ページ用）
- * ============================== */
+// ===============================
+// 均等幅に再配置（重要）
+// ===============================
+function normalizeColumnWidths(container) {
+    const columns = container.querySelectorAll('.code-column');
+    const width = 100 / columns.length;
+
+    columns.forEach(col => {
+        col.style.flex = `0 0 ${width}%`;
+    });
+}
+
+// ===============================
+// ブロック追加
+// ===============================
 function addCodeBlock() {
     const container = document.getElementById('input-columns');
-    if (!container) return;
 
+    // resizer
     const resizer = document.createElement('div');
     resizer.className = 'column-resizer';
+    container.appendChild(resizer);
 
-    const column = document.createElement('div');
-    column.className = 'code-column';
-    column.innerHTML = `
+    // column
+    const col = document.createElement('div');
+    col.className = 'code-column';
+    col.innerHTML = `
         <input type="text" name="title" placeholder="タイトル">
         <textarea name="code"></textarea>
     `;
+    container.appendChild(col);
 
-    container.appendChild(resizer);
-    container.appendChild(column);
+    // ★追加後に均等化
+    normalizeColumnWidths(container);
 
-    // 新規追加分のみ初期化
-    initColumnResizers(container);
+    initColumnResizers();
 }
 
-/* ==============================
- * 初期化
- * ============================== */
+// ===============================
+// 初期化
+// ===============================
 document.addEventListener('DOMContentLoaded', () => {
     initVerticalResizer();
     initColumnResizers();
 });
-
-window.addEventListener('resize', () => {
-    initColumnResizers();
-});
-
-/* ==============================
- * グローバル公開（JSP用）
- * ============================== */
-window.addCodeBlock = addCodeBlock;
