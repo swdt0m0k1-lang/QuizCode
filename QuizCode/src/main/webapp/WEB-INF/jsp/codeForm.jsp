@@ -21,7 +21,10 @@
 </head>
 
 <style>
-/* ===== レイアウト ===== */
+/* ===== JSP内のレイアウト調整（競合回避版） ===== */
+
+/* 外部CSSで定義した column-resizer, vertical-resizer のスタイルを活かすため、
+   ここではレイアウト上の最小限の設定のみ記述します */
 .code-columns {
 	display: flex;
 	width: 100%;
@@ -41,44 +44,22 @@
 	box-sizing: border-box;
 }
 
-/* ===== 左右リサイザー ===== */
-.column-resizer {
-	width: 6px;
-	cursor: col-resize;
-	background: #ddd;
-	flex-shrink: 0;
+/* === リサイザーの競合を解消 === */
+/* 外部CSSの ::after デザインを優先するため、JSP側の background 等を無効化 */
+.column-resizer, .vertical-resizer {
+	background: transparent !important; /* 外部CSSの透過設定を優先 */
+	border: none !important;
 }
 
-.column-resizer:hover {
-	background: #b0c4ff;
-}
-
-/* ===== 上下リサイザー ===== */
-.vertical-resizer {
-	height: 6px;
-	cursor: row-resize;
-	background: #ddd;
-	margin: 2px 0 14px;
-}
-
-.vertical-resizer:hover {
-	background: #b0c4ff;
-}
-
-/* ===== code-area ===== */
+/* code-area の高さはJSで制御されるため、初期値のみ設定 */
 .code-area {
 	display: flex;
 	flex-direction: column;
-	height: 25vh;
+	height: 300px;
 	min-height: 150px;
 }
 
-/* ===== 操作ボタン ===== */
-.editor-actions.code-controls {
-	margin-top: 10px;
-}
-
-/* ===== グループ表示 ===== */
+/* 表示エリアのグループ表示用 */
 .snippet-group {
 	display: none;
 	margin-bottom: 24px;

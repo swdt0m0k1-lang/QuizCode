@@ -275,11 +275,19 @@ function normalizeColumnWidths(container) {
 }
 
 // ===============================
-// ブロック追加
+// ブロック追加（最大6までに制限）
 // ===============================
 function addCodeBlock() {
 	const container = document.getElementById('input-columns');
 	if (!container) return;
+
+	const columns = container.querySelectorAll('.code-column');
+	const MAX_COLUMNS = 6;
+
+	// 現在のカラム数が6以上の場合は追加処理を行わない
+	if (columns.length >= MAX_COLUMNS) {
+		return;
+	}
 
 	// リサイザーを作成
 	const resizer = document.createElement('div');
@@ -295,9 +303,10 @@ function addCodeBlock() {
     `;
 	container.appendChild(col);
 
-	// 幅を整えてリサイザーを再初期化
+	// レイアウトの更新
 	normalizeColumnWidths(container);
 	initColumnResizers();
+	updateButtonStates(); // ボタンの状態を更新
 }
 
 // ===============================
@@ -311,16 +320,42 @@ function removeCodeBlock() {
 	// 最低1つは残す
 	if (columns.length <= 1) return;
 
-	// 最後のカラムとその手前のリサイザーを削除
 	const lastCol = columns[columns.length - 1];
 	const prevResizer = lastCol.previousElementSibling;
 
+	// 最後のカラムとその手前のリサイザーを削除
 	if (prevResizer && prevResizer.classList.contains('column-resizer')) {
 		container.removeChild(prevResizer);
 	}
 	container.removeChild(lastCol);
 
 	normalizeColumnWidths(container);
+	updateButtonStates(); // ボタンの状態を更新
+}
+
+// ===============================
+// ボタンの有効/無効状態を更新（グレーアウトのみ）
+// ===============================
+function updateButtonStates() {
+    const columns = document.querySelectorAll('#input-columns .code-column');
+    const addBtn = document.querySelector('.code-btn.plus');
+    const removeBtn = document.querySelector('.code-btn.minus');
+    
+    const MAX_COLUMNS = 6;
+
+    if (addBtn) {
+        const isFull = columns.length >= MAX_COLUMNS;
+        addBtn.disabled = isFull;
+        // グレーアウト（透明度）の設定。カーソル指定は削除しました。
+        addBtn.style.opacity = isFull ? "0.3" : "1";
+    }
+
+    if (removeBtn) {
+        const isMin = columns.length <= 1;
+        removeBtn.disabled = isMin;
+        // グレーアウト（透明度）の設定
+        removeBtn.style.opacity = isMin ? "0.3" : "1";
+    }
 }
 
 // ===============================
@@ -330,32 +365,29 @@ function normalizeColumnWidths(container) {
 	const columns = container.querySelectorAll('.code-column');
 	if (!columns.length) return;
 
-	// 全てのカラムの flex 指定をリセットして均等にする
-	const width = 100 / columns.length;
 	columns.forEach(col => {
 		col.style.flex = `1 1 0`;
-		col.style.width = `auto`; // 固定幅指定をクリア
+		col.style.width = `auto`;
 	});
 }
 
 // ===============================
-// 初期化（ボタンの紐付け）
+// 初期化
 // ===============================
 document.addEventListener('DOMContentLoaded', () => {
 	initVerticalResizer();
 	initColumnResizers();
 	initSnippetGroups();
 
-	// --- 追加・削除ボタンのイベント設定 ---
-	const addBtn = document.getElementById('btn-add-code');
-	const removeBtn = document.getElementById('btn-remove-code');
+	// ボタンのイベント設定
+	const addBtn = document.querySelector('.code-btn.plus');
+	const removeBtn = document.querySelector('.code-btn.minus');
 
-	if (addBtn) {
-		addBtn.addEventListener('click', addCodeBlock);
-	}
-	if (removeBtn) {
-		removeBtn.addEventListener('click', removeCodeBlock);
-	}
+	if (addBtn) addBtn.addEventListener('click', addCodeBlock);
+	if (removeBtn) removeBtn.addEventListener('click', removeCodeBlock);
+
+	// 初回のボタン状態チェック
+	updateButtonStates();
 });
 
 // ===============================

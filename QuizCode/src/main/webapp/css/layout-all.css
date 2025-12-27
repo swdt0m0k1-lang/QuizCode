@@ -97,79 +97,82 @@ body {
 }
 
 /* ==================================================
-   4. リサイズバー（上下・左右）
+   4. リサイズバー（個別点灯・フルワイド対応）
 ================================================== */
-.resizer,
-.column-resizer {
-	background: #eee;
-	background-image: linear-gradient(to right, transparent, rgba(0, 0, 0, 0.05), transparent);
-	transition: background 0.1s;
-	flex-shrink: 0;
-}
 
-.resizer {
-	height: 6px;
-	cursor: row-resize;
-	border-top: 1px solid #ddd;
-	border-bottom: 1px solid #ddd;
-}
-
-.column-resizer {
-	width: 6px;
-	cursor: col-resize;
-	border-left: 1px solid #ddd;
-	border-right: 1px solid #ddd;
-}
-
-.resizer:hover,
-.column-resizer:hover {
-	background: #cbdcf0;
-}
-
-.resizing-active {
+/* --- 共通：ドラッグ中の全体設定 --- */
+body.resizing-active {
 	user-select: none !important;
 	-webkit-user-select: none;
-	cursor: grabbing !important;
 }
 
-/* リサイズ中のテキスト選択防止用 */
-body.resizing-active {
-    user-select: none !important;
-    cursor: grabbing !important;
+/* --- 左右リサイザー（縦の棒） --- */
+.column-resizer {
+	width: 14px;
+	cursor: col-resize;
+	position: relative;
+	background: transparent;
+	flex-shrink: 0;
+	z-index: 10;
 }
 
-.code-area {
-    display: flex;
-    flex-direction: column;
-    /* 初期値は px で指定するのが JS と相性が良いです */
-    height: 300px; 
-    min-height: 150px;
-    background: #fafafa;
-    overflow: hidden; /* 中身がはみ出さないように */
-    flex-shrink: 0;   /* 親の flex に潰されないように */
+.column-resizer::after {
+	content: "";
+	position: absolute;
+	left: 5px;
+	top: 10px;
+	bottom: 10px;
+	width: 4px;
+	background: #ddd;
+	border-radius: 10px;
+	transition: background 0.2s, transform 0.2s;
 }
 
-.code-columns {
-    flex: 1; /* code-area が伸びた分、中身も伸びる */
-    display: flex;
-    padding: 10px;
-    gap: 0; /* リサイザーがあるので gap は 0 が制御しやすい */
-}
-
-/* 上下リサイザーの見た目調整 */
+/* --- 上下リサイザー（横の棒） --- */
 .vertical-resizer {
-    height: 8px;
-    background: #eee;
-    cursor: row-resize;
-    border-top: 1px solid #ddd;
-    border-bottom: 1px solid #ddd;
-    transition: background 0.2s;
-    width: 100%;
+	height: 16px;
+	/* 判定範囲 */
+	cursor: row-resize;
+	position: relative;
+	background: transparent;
+	width: 100%;
+	/* 上下にマージンを設けて、ボタンやコードエリアとの距離を確保 */
+	margin: 8px 0 16px 0;
+	flex-shrink: 0;
+	z-index: 10;
 }
 
-.vertical-resizer:hover {
-    background: #b0c4ff;
+/* 上下中央の「芯」 */
+.vertical-resizer::after {
+	content: "";
+	position: absolute;
+	top: 6px;
+	/* 16pxの高さの中央 */
+	left: 0;
+	right: 0;
+	height: 4px;
+	background: #ddd;
+	border-radius: 10px;
+	transition: background 0.2s, transform 0.2s;
 }
+
+/* --- ホバー・ドラッグ演出（個別点灯） --- */
+
+/* ホバーした要素の芯だけ光らせる */
+.column-resizer:hover::after,
+.vertical-resizer:hover::after {
+	background: #b0c4ff;
+	transform: scale(1.1);
+}
+
+/* ★「すべてが光る」のを防ぐため、
+   リサイザー自体に 'active' クラスをJSでつける想定の指定に変更 
+*/
+.column-resizer.active::after,
+.vertical-resizer.active::after {
+	background: #8aa8ff !important;
+}
+
 /* ==================================================
    5. 下部：表示エリア（スニペット）
 ================================================== */
@@ -297,6 +300,8 @@ body.resizing-active {
 	display: flex;
 	justify-content: center;
 	gap: 12px;
+	/* リサイザーとの間隔をさらに確実にするため追加 */
+	margin-top: 10px; 
 }
 
 .editor-actions.code-controls .code-btn {
