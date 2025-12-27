@@ -11,9 +11,10 @@ body {
 }
 
 .page {
-	height: 100vh;
 	display: flex;
 	flex-direction: column;
+	height: auto;
+	min-height: 100vh;
 }
 
 /* ==================================================
@@ -22,16 +23,24 @@ body {
 /* グループ名入力欄の統一スタイル */
 .group-title-area input[type="text"] {
 	width: 200px;
-	/* 横幅をID入力欄と同じに */
 	height: 36px;
-	/* 高さをID入力欄と同じに */
 	font-size: 16px;
-	/* 文字を見やすく */
 	padding: 4px 8px;
 	border-radius: 6px;
 	border: 1px solid #ccc;
 }
 
+/* 左端の +ブロック追加ボタン用 */
+.add-block-column button {
+	flex: 0 0 50px;
+	width: 40px;
+	height: 100%;
+	font-size: 18px;
+	font-weight: bold;
+	padding: 0;
+	margin: 0;
+	cursor: pointer;
+}
 
 .code-area {
 	height: 55%;
@@ -49,7 +58,7 @@ body {
 	overflow: hidden;
 }
 
-.code-column {
+.code-column:not(.add-block-column) {
 	flex: 1;
 	display: flex;
 	flex-direction: column;
@@ -138,7 +147,6 @@ body {
 
 .snippet-group {
 	display: none;
-	/* 初期非表示 */
 	flex-direction: column;
 	gap: 10px;
 	margin-bottom: 30px;
@@ -150,7 +158,6 @@ body {
 
 .snippet-group.active {
 	display: flex;
-	/* 表示切替時に確実にflex */
 	opacity: 1;
 	pointer-events: auto;
 }
@@ -167,7 +174,6 @@ body {
 	margin-left: 6px;
 }
 
-/* 選択中スニペット詳細 */
 #snippet-display {
 	margin-top: 10px;
 	border: 1px solid #ccc;
@@ -190,7 +196,6 @@ body {
 	background: #f7f7f8;
 }
 
-/* 選択中グループラベル（ホイールスクロール用） */
 #selected-group {
 	font-weight: bold;
 	margin-top: 5px;
@@ -199,20 +204,54 @@ body {
 }
 
 /* ==================================================
-   6. ボタン・フォーム
+   6. ボタン・フォーム（修正版）
 ================================================== */
-button {
-	margin-top: 8px;
-	padding: 6px 12px;
-	cursor: pointer;
-	border-radius: 4px;
+/* コードブロック追加・削除ボタン（+/-） */
+.editor-actions.code-controls button {
+	width: 50px;
+	height: 36px;
+	font-size: 18px;
+	font-weight: bold;
+	border-radius: 6px;
 	border: 1px solid #ccc;
 	background: #f0f0f0;
-	transition: background 0.2s;
+	cursor: pointer;
 }
 
-button:hover {
+.editor-actions.code-controls button:hover {
 	background: #e0e0ff;
+}
+
+/* 登録ボタン（リサイザー下） */
+.editor-actions.submit-area {
+	display: flex;
+	justify-content: flex-start;
+	/* 左揃え */
+	margin-top: 12px;
+	/* リサイザー・グループ選択と干渉しない距離 */
+}
+
+.editor-actions.submit-area button {
+	width: 100px;
+	/* 横幅広め */
+	height: 36px;
+	/* 高さ統一 */
+	font-size: 16px;
+	font-weight: bold;
+	border-radius: 6px;
+	border: 1px solid #ccc;
+	background: #d0f0d0;
+	cursor: pointer;
+}
+
+.editor-actions.submit-area button:hover {
+	background: #b0e0b0;
+}
+
+/* 共通 editor-actions 内ボタン（その他） */
+.editor-actions button {
+	margin: 0;
+	transition: background 0.2s;
 }
 
 /* ==================================================
@@ -221,22 +260,16 @@ button:hover {
 .picker-container {
 	display: flex;
 	flex-direction: column;
-	/* 縦に積む */
 	gap: 4px;
-	/* 要素間の余白 */
 	background: #f0f2f5;
 	padding: 10px;
 	border-radius: 8px;
 }
 
-/* 数値入力欄の調整 */
 #group-picker {
 	width: 250px;
-	/* 幅を「ID入力～」に揃える */
 	height: 36px;
-	/* 少し高くしてマウスカーソルが置きやすく */
 	font-size: 16px;
-	/* 文字も少し大きめにして見やすく */
 	padding: 4px 8px;
 	border-radius: 6px;
 	border: 1px solid #ccc;
@@ -246,7 +279,6 @@ button:hover {
 	font-size: 0.85em;
 	color: #666;
 }
-
 
 .picker-group {
 	display: flex;

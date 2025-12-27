@@ -94,6 +94,7 @@ function addCodeBlock() {
 
 	const col = document.createElement('div');
 	col.className = 'code-column';
+	col.style.flex = '1';
 	col.innerHTML = `
         <input type="text" name="title" placeholder="タイトル">
         <textarea name="code"></textarea>
