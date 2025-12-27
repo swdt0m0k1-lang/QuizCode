@@ -49,6 +49,38 @@
 .column-resizer:hover {
 	background: #b0c4ff;
 }
+
+/* ===== 上下リサイザー ===== */
+.vertical-resizer {
+	height: 6px;
+	cursor: row-resize;
+	background: #ddd;
+	margin: 2px 0;
+}
+
+.vertical-resizer:hover {
+	background: #b0c4ff;
+}
+
+/* code-area を完全 height 管理にする */
+.code-area {
+	display: flex;
+	flex-direction: column;
+	height: 25vh; /* ← 初期高さを明示 */
+	min-height: 150px; /* 安全下限 */
+}
+
+/* ===== 上下リサイザーと操作ボタンの距離調整 ===== */
+
+/* リサイザーの下に余白 */
+.vertical-resizer {
+	margin-bottom: 14px; /* ← ここが一番効く */
+}
+
+/* ＋／− 操作エリアを少し下げる */
+.editor-actions.code-controls {
+	margin-top: 10px;
+}
 </style>
 
 <!-- ★ 左右リサイズJS（JSP内包） -->
@@ -160,6 +192,50 @@ document.addEventListener('DOMContentLoaded', () => {
 	});
 });
 </script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+
+	const resizer = document.querySelector('.vertical-resizer');
+	const codeArea = document.querySelector('.code-area');
+
+	if (!resizer || !codeArea) return;
+
+	let dragging = false;
+	let startY = 0;
+	let startHeight = 0;
+
+	const MIN_HEIGHT = 150;
+	const MAX_HEIGHT = window.innerHeight * 0.8;
+
+	resizer.addEventListener('mousedown', e => {
+		dragging = true;
+		startY = e.clientY;
+		startHeight = codeArea.offsetHeight;
+
+		document.body.style.cursor = 'row-resize';
+		document.body.style.userSelect = 'none';
+		e.preventDefault();
+	});
+
+	document.addEventListener('mousemove', e => {
+		if (!dragging) return;
+
+		let newHeight = startHeight + (e.clientY - startY);
+		newHeight = Math.max(MIN_HEIGHT, Math.min(MAX_HEIGHT, newHeight));
+
+		codeArea.style.height = newHeight + 'px';
+	});
+
+	document.addEventListener('mouseup', () => {
+		if (!dragging) return;
+
+		dragging = false;
+		document.body.style.cursor = '';
+		document.body.style.userSelect = '';
+	});
+});
+</script>
+
 
 
 </head>
@@ -191,6 +267,7 @@ document.addEventListener('DOMContentLoaded', () => {
 					</div>
 
 				</div>
+				<div class="vertical-resizer"></div>
 			</div>
 
 			<!-- ===== +/- 操作 ===== -->
