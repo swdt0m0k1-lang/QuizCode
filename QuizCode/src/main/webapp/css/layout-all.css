@@ -1,5 +1,5 @@
 /* ==================================================
-   1. ベース（html / body / 共通）
+   1. ベース（html / body）
 ================================================== */
 html,
 body {
@@ -10,17 +10,20 @@ body {
 	background: #f9f9f9;
 }
 
+/* ==================================================
+   2. ページ全体レイアウト
+================================================== */
 .page {
 	display: flex;
 	flex-direction: column;
-	height: auto;
 	min-height: 100vh;
 }
 
 /* ==================================================
-   2. 上部：コードエリア全体
+   3. 上部：コード入力エリア
 ================================================== */
-/* グループ名入力欄の統一スタイル */
+
+/* グループ名入力 */
 .group-title-area input[type="text"] {
 	width: 200px;
 	height: 36px;
@@ -30,26 +33,17 @@ body {
 	border: 1px solid #ccc;
 }
 
-/* 左端の +ブロック追加ボタン用 */
-.add-block-column button {
-	flex: 0 0 50px;
-	width: 40px;
-	height: 100%;
-	font-size: 18px;
-	font-weight: bold;
-	padding: 0;
-	margin: 0;
-	cursor: pointer;
-}
-
+/* コードエリア全体（高さはJSが変更） */
 .code-area {
-	height: 55%;
+	flex: 0 0 55%;
+	min-height: 150px;
 	display: flex;
 	flex-direction: column;
 	background: #fafafa;
 	overflow: hidden;
 }
 
+/* 横並びカラム */
 .code-columns {
 	flex: 1;
 	display: flex;
@@ -58,13 +52,15 @@ body {
 	overflow: hidden;
 }
 
-.code-column:not(.add-block-column) {
-	flex: 1;
+/* 各コードカラム */
+.code-column {
+	flex: 1 1 0;
+	min-width: 50px;
 	display: flex;
 	flex-direction: column;
-	min-width: 50px;
 }
 
+/* 入力 */
 .code-column input,
 .code-column textarea {
 	font-family: ui-monospace, Consolas, monospace;
@@ -81,38 +77,38 @@ body {
 }
 
 /* ==================================================
-   3. コード表示ボックス（教材・スニペット用）
+   4. コード表示（教材・スニペット共通）
 ================================================== */
 .code-box {
 	flex: 1;
 	background: #f7f7f8;
+	border: 1px solid #eee;
 	border-radius: 8px;
 	padding: 14px 18px;
 	font-family: ui-monospace, Consolas, monospace;
 	font-size: 13px;
 	line-height: 1.6;
-	overflow: auto;
 	white-space: pre;
-	border: 1px solid #eee;
+	overflow: auto;
 }
 
 /* ==================================================
-   4. リサイズバー（個別点灯・フルワイド対応）
+   5. リサイザー
 ================================================== */
 
-/* --- 共通：ドラッグ中の全体設定 --- */
+/* ドラッグ中は選択禁止 */
 body.resizing-active {
-	user-select: none !important;
+	user-select: none;
 	-webkit-user-select: none;
 }
 
-/* --- 左右リサイザー（縦の棒） --- */
+/* 左右リサイザー */
 .column-resizer {
 	width: 14px;
 	cursor: col-resize;
 	position: relative;
-	background: transparent;
 	flex-shrink: 0;
+	background: transparent;
 	z-index: 10;
 }
 
@@ -128,26 +124,22 @@ body.resizing-active {
 	transition: background 0.2s, transform 0.2s;
 }
 
-/* --- 上下リサイザー（横の棒） --- */
+/* 上下リサイザー */
 .vertical-resizer {
 	height: 16px;
-	/* 判定範囲 */
+	width: 100%;
+	margin: 8px 0 16px;
 	cursor: row-resize;
 	position: relative;
 	background: transparent;
-	width: 100%;
-	/* 上下にマージンを設けて、ボタンやコードエリアとの距離を確保 */
-	margin: 8px 0 16px 0;
 	flex-shrink: 0;
 	z-index: 10;
 }
 
-/* 上下中央の「芯」 */
 .vertical-resizer::after {
 	content: "";
 	position: absolute;
 	top: 6px;
-	/* 16pxの高さの中央 */
 	left: 0;
 	right: 0;
 	height: 4px;
@@ -156,152 +148,38 @@ body.resizing-active {
 	transition: background 0.2s, transform 0.2s;
 }
 
-/* --- ホバー・ドラッグ演出（個別点灯） --- */
-
-/* ホバーした要素の芯だけ光らせる */
+/* ホバー・ドラッグ演出 */
 .column-resizer:hover::after,
 .vertical-resizer:hover::after {
 	background: #b0c4ff;
 	transform: scale(1.1);
 }
 
-/* ★「すべてが光る」のを防ぐため、
-   リサイザー自体に 'active' クラスをJSでつける想定の指定に変更 
-*/
 .column-resizer.active::after,
 .vertical-resizer.active::after {
-	background: #8aa8ff !important;
+	background: #8aa8ff;
 }
 
 /* ==================================================
-   5. 下部：表示エリア（スニペット）
+   6. 操作ボタン
 ================================================== */
-.snippet-area {
-	flex: 1 1 auto;
-	overflow: auto;
-	margin-top: 20px;
-	padding: 10px;
-	background: #fff;
-	position: relative;
-	min-height: 200px;
-}
-
-.snippet-group {
-	display: none;
-	flex-direction: column;
-	gap: 10px;
-	margin-bottom: 30px;
-	min-height: 100px;
-	opacity: 0;
-	pointer-events: none;
-	transition: opacity 0.2s;
-}
-
-.snippet-group.active {
-	display: flex;
-	opacity: 1;
-	pointer-events: auto;
-}
-
-.snippet-item.deleted {
-	opacity: 0.5;
-}
-
-.deleted-label,
-.deleted {
-	color: #c00;
-	font-weight: bold;
-	font-size: 0.9em;
-	margin-left: 6px;
-}
-
-#snippet-display {
-	margin-top: 10px;
-	border: 1px solid #ccc;
-	padding: 10px;
-	background: #fafafa;
-}
-
-#snippet-title {
-	font-weight: bold;
-}
-
-#snippet-code {
-	white-space: pre-wrap;
-	font-family: ui-monospace, Consolas, monospace;
-	font-size: 13px;
-	line-height: 1.5;
-	padding: 8px;
-	border: 1px solid #eee;
-	border-radius: 6px;
-	background: #f7f7f8;
-}
-
-#selected-group {
-	font-weight: bold;
-	margin-top: 5px;
-	text-align: left;
-	margin-left: 0;
-}
-
-/* ==================================================
-   6. ボタン・フォーム（修正版）
-================================================== */
-/* コードブロック追加・削除ボタン（+/-） */
-.editor-actions.code-controls button {
-	width: 50px;
-	height: 36px;
-	font-size: 18px;
-	font-weight: bold;
-	border-radius: 6px;
-	border: 1px solid #ccc;
-	background: #f0f0f0;
-	cursor: pointer;
-}
-
-.editor-actions.code-controls button:hover {
-	background: #e0e0ff;
-}
-
-/* 登録ボタン（リサイザー下） */
-.editor-actions.submit-area {
-	display: flex;
-	justify-content: flex-start;
-	/* 左揃え */
-	margin-top: 12px;
-	/* リサイザー・グループ選択と干渉しない距離 */
-}
-
-.editor-actions.submit-area button {
-	width: 100px;
-	/* 横幅広め */
-	height: 36px;
-	/* 高さ統一 */
-	font-size: 16px;
-	font-weight: bold;
-	border-radius: 6px;
-	border: 1px solid #ccc;
-	background: #d0f0d0;
-	cursor: pointer;
-}
-
-.editor-actions.submit-area button:hover {
-	background: #b0e0b0;
-}
-
-/* 共通 editor-actions 内ボタン（その他） */
-.editor-actions button {
+.editor-actions {
 	margin: 0;
+}
+
+.editor-actions button {
+	border-radius: 6px;
+	border: 1px solid #ccc;
+	cursor: pointer;
 	transition: background 0.2s;
 }
 
-/* === +/- 2行ボタン対応 === */
+/* コード追加・削除 */
 .editor-actions.code-controls {
 	display: flex;
 	justify-content: center;
 	gap: 12px;
-	/* リサイザーとの間隔をさらに確実にするため追加 */
-	margin-top: 10px; 
+	margin-top: 10px;
 }
 
 .editor-actions.code-controls .code-btn {
@@ -311,7 +189,11 @@ body.resizing-active {
 	flex-direction: column;
 	justify-content: center;
 	align-items: center;
-	padding: 2px 0;
+	background: #f0f0f0;
+}
+
+.editor-actions.code-controls button:hover {
+	background: #e0e0ff;
 }
 
 .editor-actions.code-controls .symbol {
@@ -325,16 +207,69 @@ body.resizing-active {
 	line-height: 1.1;
 }
 
+/* 登録ボタン */
+.editor-actions.submit-area {
+	display: flex;
+	justify-content: flex-start;
+	margin-top: 12px;
+}
+
+.editor-actions.submit-area button {
+	width: 100px;
+	height: 36px;
+	font-size: 16px;
+	font-weight: bold;
+	background: #d0f0d0;
+}
+
+.editor-actions.submit-area button:hover {
+	background: #b0e0b0;
+}
 
 /* ==================================================
-   7. ドラムロール風セレクトボックス
+   7. スニペット表示エリア
+================================================== */
+.snippet-area {
+	flex: 1 1 auto;
+	min-height: 200px;
+	padding: 10px;
+	margin-top: 20px;
+	background: #fff;
+	overflow: auto;
+}
+
+.snippet-group {
+	display: none;
+	flex-direction: column;
+	gap: 10px;
+	margin-bottom: 30px;
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 0.2s;
+}
+
+.snippet-group.active {
+	display: flex;
+	opacity: 1;
+	pointer-events: auto;
+}
+
+.deleted {
+	color: #c00;
+	font-weight: bold;
+	font-size: 0.9em;
+	margin-left: 6px;
+}
+
+/* ==================================================
+   8. グループピッカー
 ================================================== */
 .picker-container {
 	display: flex;
 	flex-direction: column;
 	gap: 4px;
-	background: #f0f2f5;
 	padding: 10px;
+	background: #f0f2f5;
 	border-radius: 8px;
 }
 
@@ -352,44 +287,13 @@ body.resizing-active {
 	color: #666;
 }
 
-.picker-group {
-	display: flex;
-	flex-direction: column;
-	align-items: flex-start;
-}
-
-.picker-group label {
-	font-size: 12px;
-	color: #666;
-	margin-bottom: 5px;
-}
-
-.drum-picker {
-	appearance: none;
-	-webkit-appearance: none;
-	background: #ffffff;
-	border: 1px solid #d1d1d1;
-	border-radius: 8px;
-	padding: 10px 40px 10px 15px;
-	font-size: 16px;
-	cursor: pointer;
-	box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.1);
-	background-image: linear-gradient(45deg, transparent 50%, gray 50%), linear-gradient(135deg, gray 50%, transparent 50%);
-	background-position: calc(100% - 20px) calc(1em + 2px), calc(100% - 15px) calc(1em + 2px);
-	background-size: 5px 5px, 5px 5px;
-	background-repeat: no-repeat;
-	min-width: 200px;
-	text-align: center;
-}
-
-.drum-picker:focus {
-	outline: none;
-	border-color: #007bff;
-	box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.25);
+#selected-group {
+	font-weight: bold;
+	margin-top: 5px;
 }
 
 /* ==================================================
-   8. 表示カード
+   9. 表示カード
 ================================================== */
 .display-card {
 	margin-top: 20px;
