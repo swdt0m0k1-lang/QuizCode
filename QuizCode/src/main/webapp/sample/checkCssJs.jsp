@@ -235,6 +235,57 @@ document.addEventListener('DOMContentLoaded', () => {
 	});
 });
 </script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+
+  const picker   = document.getElementById('group-picker');
+  const selected = document.getElementById('selected-group');
+  const groups   = document.querySelectorAll('.snippet-group');
+
+  if (!picker || groups.length === 0) return;
+
+  // ===== 初期表示（全グループ表示）=====
+  groups.forEach(g => g.classList.add('active'));
+
+  const showGroup = (id) => {
+    let found = false;
+
+    groups.forEach(g => {
+      if (g.dataset.id === id) {
+        g.classList.add('active');
+        found = true;
+      } else {
+        g.classList.remove('active');
+      }
+    });
+
+    if (found) {
+      const title =
+        document.querySelector(
+          `.snippet-group[data-id="${id}"] .group-title`
+        )?.innerText || '';
+      selected.textContent = `選択中: ${id} ${title}`;
+    } else {
+      selected.textContent = '選択中: -';
+    }
+  };
+
+  // ===== 入力時 =====
+  picker.addEventListener('input', () => {
+    const val = picker.value.trim();
+
+    if (val === '') {
+      groups.forEach(g => g.classList.add('active'));
+      selected.textContent = '選択中: -';
+      return;
+    }
+
+    showGroup(val);
+  });
+
+});
+</script>
+
 
 
 
@@ -288,22 +339,34 @@ document.addEventListener('DOMContentLoaded', () => {
 
 		</form>
 
-		<!-- ===== スニペット表示 ===== -->
-		<div class="snippet-area">
+		<!-- グループ選択（入力＋ホイール） -->
+		<div class="picker-container">
+			<label for="group-picker">登録されたグループ:</label> <input type="number"
+				id="group-picker" min="1" placeholder="ID入力またはホイールで選択" value="">
+			<div id="hint">入力が空のとき、ホイールでグループIDを選択できます</div>
+			<div id="selected-group">選択中: -</div>
+		</div>
 
+		<!-- グループ表示エリア -->
+		<div id="group-container">
 			<%
 			List<SnippetGroup> allGroups = (List<SnippetGroup>) request.getAttribute("allGroups");
 			Map<Integer, List<CodeSnippet>> groupedSnippets = (Map<Integer, List<CodeSnippet>>) request
 					.getAttribute("groupedSnippets");
-
 			if (allGroups != null) {
 				for (SnippetGroup group : allGroups) {
 					List<CodeSnippet> snippets = groupedSnippets != null ? groupedSnippets.get(group.getId()) : null;
 			%>
-
-			<div class="snippet-group active">
+			<div class="snippet-group" data-id="<%=group.getId()%>">
 				<div class="group-title">
 					<%=HtmlEscapeUtil.escapeAndNormalize(group.getTitle())%>
+					<%
+					if (group.isDeleted()) {
+					%>
+					<span class="deleted">(削除済)</span>
+					<%
+					}
+					%>
 				</div>
 
 				<%
@@ -314,30 +377,85 @@ document.addEventListener('DOMContentLoaded', () => {
 					for (CodeSnippet s : snippets) {
 					%>
 					<div class="code-column">
-						<h4><%=HtmlEscapeUtil.escapeAndNormalize(s.getTitle())%></h4>
+						<h4>
+							<%=HtmlEscapeUtil.escapeAndNormalize(s.getTitle())%>
+							<%
+							if (s.isDeleted()) {
+							%>
+							<span class="deleted">(削除済)</span>
+							<%
+							}
+							%>
+						</h4>
 						<pre class="code-box">
-							<code>
-<%=HtmlEscapeUtil.escapeAndNormalize(s.getCode())%>
-</code>
+							<code><%=HtmlEscapeUtil.escapeAndNormalize(s.getCode())%></code>
 						</pre>
 					</div>
+					<div class="column-resizer"></div>
 					<%
 					}
 					%>
 				</div>
 				<%
+				} else {
+				%>
+				<p>このグループにはスニペットがありません</p>
+				<%
 				}
 				%>
-
 			</div>
-
 			<%
 			}
 			}
 			%>
-
 		</div>
 
 	</div>
+
 </body>
+<!-- 上下リサイザー 
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+
+	const resizer = document.querySelector('.vertical-resizer');
+	const codeArea = document.querySelector('.code-area');
+
+	if (!resizer || !codeArea) return;
+
+	let dragging = false;
+	let startY = 0;
+	let startHeight = 0;
+
+	const MIN_HEIGHT = 150;
+	const MAX_HEIGHT = window.innerHeight * 0.8;
+
+	resizer.addEventListener('mousedown', e => {
+		dragging = true;
+		startY = e.clientY;
+		startHeight = codeArea.offsetHeight;
+
+		document.body.style.cursor = 'row-resize';
+		document.body.style.userSelect = 'none';
+		e.preventDefault();
+	});
+
+	document.addEventListener('mousemove', e => {
+		if (!dragging) return;
+
+		let newHeight = startHeight + (e.clientY - startY);
+		newHeight = Math.max(MIN_HEIGHT, Math.min(MAX_HEIGHT, newHeight));
+
+		codeArea.style.height = newHeight + 'px';
+	});
+
+	document.addEventListener('mouseup', () => {
+		if (!dragging) return;
+
+		dragging = false;
+		document.body.style.cursor = '';
+		document.body.style.userSelect = '';
+	});
+});
+</script>
+ -->
 </html>

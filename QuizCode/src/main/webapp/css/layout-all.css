@@ -132,6 +132,44 @@ body {
 	cursor: grabbing !important;
 }
 
+/* リサイズ中のテキスト選択防止用 */
+body.resizing-active {
+    user-select: none !important;
+    cursor: grabbing !important;
+}
+
+.code-area {
+    display: flex;
+    flex-direction: column;
+    /* 初期値は px で指定するのが JS と相性が良いです */
+    height: 300px; 
+    min-height: 150px;
+    background: #fafafa;
+    overflow: hidden; /* 中身がはみ出さないように */
+    flex-shrink: 0;   /* 親の flex に潰されないように */
+}
+
+.code-columns {
+    flex: 1; /* code-area が伸びた分、中身も伸びる */
+    display: flex;
+    padding: 10px;
+    gap: 0; /* リサイザーがあるので gap は 0 が制御しやすい */
+}
+
+/* 上下リサイザーの見た目調整 */
+.vertical-resizer {
+    height: 8px;
+    background: #eee;
+    cursor: row-resize;
+    border-top: 1px solid #ddd;
+    border-bottom: 1px solid #ddd;
+    transition: background 0.2s;
+    width: 100%;
+}
+
+.vertical-resizer:hover {
+    background: #b0c4ff;
+}
 /* ==================================================
    5. 下部：表示エリア（スニペット）
 ================================================== */
@@ -253,6 +291,35 @@ body {
 	margin: 0;
 	transition: background 0.2s;
 }
+
+/* === +/- 2行ボタン対応 === */
+.editor-actions.code-controls {
+	display: flex;
+	justify-content: center;
+	gap: 12px;
+}
+
+.editor-actions.code-controls .code-btn {
+	width: 120px;
+	height: 36px;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	padding: 2px 0;
+}
+
+.editor-actions.code-controls .symbol {
+	font-size: 18px;
+	font-weight: bold;
+	line-height: 1;
+}
+
+.editor-actions.code-controls .label {
+	font-size: 11px;
+	line-height: 1.1;
+}
+
 
 /* ==================================================
    7. ドラムロール風セレクトボックス
