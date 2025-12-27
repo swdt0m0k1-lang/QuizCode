@@ -25,7 +25,6 @@
 
 /* 外部CSSで定義した column-resizer, vertical-resizer のスタイルを活かすため、
    ここではレイアウト上の最小限の設定のみ記述します */
-
 .code-columns {
 	display: flex;
 	width: 100%;
@@ -40,8 +39,7 @@
 	flex-direction: column;
 }
 
-.code-column input, 
-.code-column textarea {
+.code-column input, .code-column textarea {
 	width: 100%;
 	box-sizing: border-box;
 }
@@ -50,11 +48,9 @@
 .code-area {
 	display: flex;
 	flex-direction: column;
-	height: 300px; 
+	height: 300px;
 	min-height: 10px;
 }
-
-
 </style>
 <body>
 
@@ -93,6 +89,11 @@
 				</button>
 			</div>
 
+			<div class="editor-actions code-controls">
+				<button type="button" class="code-btn normalize"
+					id="btn-normalize-columns">均等幅に揃える</button>
+			</div>
+
 			<!-- 登録 -->
 			<div class="editor-actions submit-area">
 				<button type="submit">登録</button>
@@ -105,78 +106,102 @@
 			<label for="group-picker">登録されたグループ:</label> <input type="number"
 				id="group-picker" min="1" placeholder="ID入力またはホイールで選択">
 			<div id="hint">入力が空のとき、ホイールでグループIDを選択できます</div>
-			<div id="selected-group">選択中: -</div>
-		</div>
+			<!-- 最大グループ数も表示 -->
+			<div id="selected-group">
+				選択中: - /
+				<%=request.getAttribute("allGroups") != null
+		? ((java.util.List) request.getAttribute("allGroups")).size()
+		: 0%>
+			</div>
 
-		<!-- ===== グループ表示 ===== -->
-		<div id="group-container">
-			<%
-			List<SnippetGroup> allGroups = (List<SnippetGroup>) request.getAttribute("allGroups");
-			Map<Integer, List<CodeSnippet>> groupedSnippets = (Map<Integer, List<CodeSnippet>>) request
-					.getAttribute("groupedSnippets");
 
-			if (allGroups != null) {
-				for (SnippetGroup group : allGroups) {
-					List<CodeSnippet> snippets = groupedSnippets != null ? groupedSnippets.get(group.getId()) : null;
-			%>
 
-			<div class="snippet-group" data-id="<%=group.getId()%>">
-				<div class="group-title">
-					<%=HtmlEscapeUtil.escapeAndNormalize(group.getTitle())%>
-					<%
-					if (group.isDeleted()) {
-					%>
-					<span class="deleted">(削除済)</span>
-					<%
-					}
-					%>
-				</div>
-
+			<!-- ===== グループ表示 ===== -->
+			<div id="group-container">
 				<%
-				if (snippets != null && !snippets.isEmpty()) {
+				List<SnippetGroup> allGroups = (List<SnippetGroup>) request.getAttribute("allGroups");
+				Map<Integer, List<CodeSnippet>> groupedSnippets = (Map<Integer, List<CodeSnippet>>) request
+						.getAttribute("groupedSnippets");
+
+				if (allGroups != null) {
+					for (SnippetGroup group : allGroups) {
+						List<CodeSnippet> snippets = groupedSnippets != null ? groupedSnippets.get(group.getId()) : null;
 				%>
-				<div class="code-columns">
-					<%
-					for (CodeSnippet s : snippets) {
-					%>
-					<div class="code-column">
-						<h4>
-							<%=HtmlEscapeUtil.escapeAndNormalize(s.getTitle())%>
-							<%
-							if (s.isDeleted()) {
-							%>
-							<span class="deleted">(削除済)</span>
-							<%
-							}
-							%>
-						</h4>
-						<pre class="code-box">
-							<code>
-<%=HtmlEscapeUtil.escapeAndNormalize(s.getCode())%>
-</code>
-						</pre>
+
+				<div class="snippet-group" data-id="<%=group.getId()%>">
+					<div class="group-title">
+						<%=HtmlEscapeUtil.escapeAndNormalize(group.getTitle())%>
+						<%
+						if (group.isDeleted()) {
+						%>
+						<span class="deleted">(削除済)</span>
+						<%
+						}
+						%>
 					</div>
-					<div class="column-resizer"></div>
+					<!-- 均等化ボタン追加 -->
+					<div>
+						<button type="button" class="btn-normalize-columns">均等化</button>
+					</div>
+
+					<%
+					if (snippets != null && !snippets.isEmpty()) {
+					%>
+					<div class="code-columns">
+						<%
+						for (CodeSnippet s : snippets) {
+						%>
+						<div class="code-column" data-snippet-id="<%=s.getId()%>">
+							<h4>
+								<%=HtmlEscapeUtil.escapeAndNormalize(s.getTitle())%>
+								<%
+								if (s.isDeleted()) {
+								%>
+								<span class="deleted">(削除済)</span>
+								<%
+								}
+								%>
+							</h4>
+
+							<!-- 編集・削除ボタン -->
+							<div class="snippet-actions">
+								<%
+								if (!s.isDeleted()) {
+								%>
+								<button type="button" class="btn-edit-snippet">編集</button>
+								<button type="button" class="btn-delete-snippet">削除</button>
+								<%
+								} else {
+								%>
+								<span>削除済のため操作不可</span>
+								<%
+								}
+								%>
+							</div>
+
+							<pre class="code-box">
+<code><%=HtmlEscapeUtil.escapeAndNormalize(s.getCode())%></code>
+        </pre>
+						</div>
+						<div class="column-resizer"></div>
+						<%
+}
+%>
+					</div>
+
+					<%
+					} else {
+					%>
+					<p>このグループにはスニペットがありません</p>
 					<%
 					}
 					%>
 				</div>
+
 				<%
-				} else {
-				%>
-				<p>このグループにはスニペットがありません</p>
-				<%
+				}
 				}
 				%>
 			</div>
-
-			<%
-			}
-			}
-			%>
-		</div>
-
-	</div>
-
 </body>
 </html>

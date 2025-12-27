@@ -81,7 +81,7 @@ function initColumnResizers(container = document) {
 			if (newWidth > MIN_COLUMN_WIDTH && parentWidth - newWidth > MIN_COLUMN_WIDTH) {
 				leftCol.style.flex = `0 0 ${newWidth}px`;
 				const rightCol = resizer.nextElementSibling;
-				if (rightCol) rightCol.style.flex = `1 1 0`;
+				if (rightCol) rightCol.style.flex = '1 1 0';
 			}
 		});
 
@@ -172,12 +172,24 @@ function updateButtonStates() {
 }
 
 // ===============================
-// スニペット管理（ホイール＋表示制御）
+// メイン入力エリアの均等化ボタン
+// ===============================
+function initNormalizeButton() {
+	const btn = document.getElementById('btn-normalize-columns');
+	btn?.addEventListener('click', () => {
+		const container = document.getElementById('input-columns');
+		if (container) normalizeColumnWidths(container);
+	});
+}
+
+// ===============================
+// スニペット管理（ホイール＋表示制御＋個別均等化）
 // ===============================
 function initSnippetGroups() {
 	const groups = Array.from(document.querySelectorAll('.snippet-group'));
 	if (!groups.length) return;
 
+	const maxGroups = groups.length; // 最大グループ数
 	let index = 0;
 	const picker = document.getElementById('group-picker');
 	const display = document.getElementById('selected-group');
@@ -185,8 +197,17 @@ function initSnippetGroups() {
 	function showGroup(i) {
 		groups.forEach((g, n) => g.classList.toggle('active', n === i));
 		index = i;
-		display.textContent = '選択中: ' + groups[i].dataset.id;
+
+		display.textContent = '選択中: ' + groups[i].dataset.id + ' / ' + maxGroups;
+
+		// グループ内のカラムリサイズ初期化
 		initColumnResizers(groups[i]);
+
+		// グループ内の「均等化」ボタン初期化
+		const btn = groups[i].querySelector('.btn-normalize-columns');
+		if (btn) {
+			btn.addEventListener('click', () => normalizeColumnWidths(groups[i]));
+		}
 	}
 
 	function updateDisplay() {
@@ -220,6 +241,7 @@ document.addEventListener('DOMContentLoaded', () => {
 	initVerticalResizer();
 	initColumnResizers();
 	initSnippetGroups();
+	initNormalizeButton();
 
 	document.querySelector('.code-btn.plus')?.addEventListener('click', addCodeBlock);
 	document.querySelector('.code-btn.minus')?.addEventListener('click', removeCodeBlock);
