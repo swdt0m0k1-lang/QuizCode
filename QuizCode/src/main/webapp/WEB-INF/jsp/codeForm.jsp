@@ -21,7 +21,9 @@
 </head>
 
 <style>
-/* ===== JSP内のレイアウト調整（競合回避版） ===== */
+/* ==================================================
+   レイアウト
+================================================== */
 .code-columns {
 	display: flex;
 	width: 100%;
@@ -34,11 +36,23 @@
 	box-sizing: border-box;
 	display: flex;
 	flex-direction: column;
+	color: #000; /* 通常は黒 */
 }
 
 .code-column input, .code-column textarea {
 	width: 100%;
 	box-sizing: border-box;
+	font-family: ui-monospace, Consolas, monospace;
+	font-size: 14px;
+	border: 1px solid #ccc;
+	padding: 6px;
+	border-radius: 4px;
+}
+
+.code-column textarea {
+	flex: 1;
+	margin-top: 4px;
+	resize: none;
 }
 
 .code-area {
@@ -47,38 +61,62 @@
 	height: 300px;
 	min-height: 10px;
 }
-/* ===== 論理削除されたスニペット（薄いグレー） ===== */
+
+/* ==================================================
+   論理削除スタイル（最小限・JSP用）
+================================================== */
+
+/* 削除中のカラム：文字色だけ薄く、背景・枠は通常のまま */
 .code-column.deleted {
-	background-color: #f6f6f6; /* かなり薄め */
+	color: #999; /* カラム内文字色 */
+}
+
+/* タイトル・コード部分も薄く */
+.code-column.deleted h4
+	{
 	color: #999;
-	border: 1px solid #e0e0e0;
+	background: #f0f2f5;   
 }
 
-/* タイトル */
-.code-column.deleted h4 {
-	color: #888;
+.code-column.deleted pre, .code-column.deleted code
+	{
+	color: #999;
+	background-color: #f7f7f8; /* コードボックスは薄いグレー */
 }
 
-/* 削除済ラベル */
-.code-column.deleted .deleted {
+/* 削除済ラベルだけ少し薄め */
+.code-column.deleted span.deleted {
 	color: #aaa;
 	font-size: 0.9em;
 }
 
-/* コード表示 */
-.code-column.deleted pre, .code-column.deleted code {
-	background-color: #f8f8f8;
-	color: #aaa;
-}
-
-/* 操作エリア */
+/* 操作エリア（削除中は少し薄く） */
 .code-column.deleted .snippet-actions {
-	opacity: 0.5;
+	opacity: 0.6;
 }
 
-/* 念のためボタン無効 */
-.code-column.deleted button {
-	pointer-events: none;
+/* 復元ボタンを目立たせる */
+.code-column.deleted .btn-restore-snippet {
+	background-color: #e6f4ea; /* 薄いグリーン */
+	color: #1e7e34; /* 濃いグリーン文字 */
+	border: 1px solid #a3d7b0;
+	font-weight: bold;
+	opacity: 1;
+	cursor: pointer;
+	pointer-events: auto;
+	transition: background 0.2s, border-color 0.2s;
+}
+
+/* 復元ボタンホバー */
+.code-column.deleted .btn-restore-snippet:hover {
+	background-color: #c8f0d6; /* 少し濃い緑 */
+	border-color: #7fc58f; /* 枠色も少し濃く */
+}
+
+/* 復元後（deleted クラスが外れた状態） */
+.code-column:not(.deleted), .code-column:not(.deleted) h4, .code-column:not(.deleted) pre,
+	.code-column:not(.deleted) code {
+	color: #000 !important; /* フォント色を黒に戻す */
 }
 </style>
 
@@ -201,7 +239,7 @@
 								<%
 								} else {
 								%>
-								<span>削除済のため操作不可</span>
+								<button type="button" class="btn-restore-snippet">復元</button>
 								<%
 								}
 								%>

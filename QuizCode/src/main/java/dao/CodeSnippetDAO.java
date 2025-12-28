@@ -114,6 +114,25 @@ public class CodeSnippetDAO {
 		}
 	}
 
+	public void restore(int snippetId) {
+		String sql = """
+				    UPDATE CODE_SNIPPETS
+				       SET DELETED = FALSE,
+				           UPDATED_AT = CURRENT_TIMESTAMP
+				     WHERE ID = ?
+				""";
+
+		try (Connection con = DbUtil.getConnection();
+				PreparedStatement ps = con.prepareStatement(sql)) {
+
+			ps.setInt(1, snippetId);
+			ps.executeUpdate();
+
+		} catch (SQLException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
 	/* =========================
 	 * 共通マッピング
 	 * ========================= */

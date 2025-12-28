@@ -270,7 +270,9 @@ document.addEventListener('click', async (e) => {
 
 		const actions = column.querySelector('.snippet-actions');
 		if (actions) {
-			actions.innerHTML = '<span>削除済のため操作不可</span>';
+			actions.innerHTML = `
+			    <button type="button" class="btn-restore-snippet">復元</button>
+			`;
 		}
 
 		const title = column.querySelector('h4');
@@ -288,6 +290,56 @@ document.addEventListener('click', async (e) => {
 		console.error(err);
 	}
 });
+
+// ===============================
+// スニペット復元
+// ===============================
+document.addEventListener('click', async (e) => {
+
+	if (!e.target.classList.contains('btn-restore-snippet')) return;
+
+	const column = e.target.closest('.code-column');
+	if (!column) return;
+
+	const snippetId = column.dataset.snippetId;
+	if (!snippetId) return;
+
+	if (!confirm('このスニペットを復元しますか？')) return;
+
+	const contextPath = document.body.dataset.contextPath || '';
+
+	try {
+		const res = await fetch(`${contextPath}/SnippetRestoreServlet`, {
+			method: 'POST',
+			headers: {
+				'Content-Type': 'application/x-www-form-urlencoded'
+			},
+			body: 'snippetId=' + encodeURIComponent(snippetId)
+		});
+
+		if (!res.ok) throw new Error('復元に失敗しました');
+
+		// ===== UI復元 =====
+		column.classList.remove('deleted');
+
+		// (削除済) 表示を除去
+		column.querySelector('.deleted')?.remove();
+
+		// 操作ボタン復活
+		const actions = column.querySelector('.snippet-actions');
+		actions.innerHTML = `
+            <button type="button" class="btn-edit-snippet">編集</button>
+            <button type="button" class="btn-delete-snippet">削除</button>
+        `;
+
+		console.log('UI + DB 復元 完了');
+
+	} catch (err) {
+		alert(err.message);
+		console.error(err);
+	}
+});
+
 
 
 // ===============================
