@@ -189,7 +189,7 @@ function initSnippetGroups() {
 	const groups = Array.from(document.querySelectorAll('.snippet-group'));
 	if (!groups.length) return;
 
-	const maxGroups = groups.length; // 最大グループ数
+	const maxGroups = groups.length;
 	let index = 0;
 	const picker = document.getElementById('group-picker');
 	const display = document.getElementById('selected-group');
@@ -197,13 +197,10 @@ function initSnippetGroups() {
 	function showGroup(i) {
 		groups.forEach((g, n) => g.classList.toggle('active', n === i));
 		index = i;
-
 		display.textContent = '選択中: ' + groups[i].dataset.id + ' / ' + maxGroups;
 
-		// グループ内のカラムリサイズ初期化
 		initColumnResizers(groups[i]);
 
-		// グループ内の「均等化」ボタン初期化
 		const btn = groups[i].querySelector('.btn-normalize-columns');
 		if (btn) {
 			btn.addEventListener('click', () => normalizeColumnWidths(groups[i]));
@@ -235,112 +232,152 @@ function initSnippetGroups() {
 }
 
 // ===============================
-// スニペット削除（論理削除）
+// 個別スニペット削除（論理削除）
 // ===============================
-document.addEventListener('click', async (e) => {
-
-	if (!e.target.classList.contains('btn-delete-snippet')) return;
-
-	const column = e.target.closest('.code-column');
+async function deleteSnippet(column) {
 	if (!column) return;
-
 	const snippetId = column.dataset.snippetId;
-	if (!snippetId) return;
-
-	if (column.classList.contains('deleted')) return;
+	if (!snippetId || column.classList.contains('deleted')) return;
 	if (!confirm('このスニペットを削除しますか？')) return;
 
 	const contextPath = document.body.dataset.contextPath || '';
+	const res = await fetch(`${contextPath}/SnippetDeleteServlet`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+		body: 'snippetId=' + encodeURIComponent(snippetId)
+	});
+	if (!res.ok) throw new Error(`削除失敗 status=${res.status}`);
 
-	try {
-		const res = await fetch(`${contextPath}/SnippetDeleteServlet`, {
-			method: 'POST',
-			headers: {
-				'Content-Type': 'application/x-www-form-urlencoded'
-			},
-			body: 'snippetId=' + encodeURIComponent(snippetId)
-		});
-
-		if (!res.ok) {
-			throw new Error(`削除失敗 status=${res.status}`);
-		}
-
-		// ===== UI論理削除 =====
-		column.classList.add('deleted');
-
-		const actions = column.querySelector('.snippet-actions');
-		if (actions) {
-			actions.innerHTML = `
-			    <button type="button" class="btn-restore-snippet">復元</button>
-			`;
-		}
-
-		const title = column.querySelector('h4');
-		if (title && !title.querySelector('.deleted')) {
-			const span = document.createElement('span');
-			span.className = 'deleted';
-			span.textContent = ' (削除済)';
-			title.appendChild(span);
-		}
-
-		console.log('UI + DB 論理削除 完了');
-
-	} catch (err) {
-		alert(err.message);
-		console.error(err);
+	column.classList.add('deleted');
+	const actions = column.querySelector('.snippet-actions');
+	if (actions) actions.innerHTML = `<button type="button" class="btn-restore-snippet">復元</button>`;
+	const title = column.querySelector('h4');
+	if (title && !title.querySelector('.deleted')) {
+		const span = document.createElement('span');
+		span.className = 'deleted';
+		span.textContent = ' (削除済)';
+		title.appendChild(span);
 	}
+}
+
+// ===============================
+// 選択中グループを削除（修正版）
+// ===============================
+document.addEventListener('DOMContentLoaded', () => {
+	const deleteGroupBtn = document.querySelector('.btn-delete-group');
+	const groupPicker = document.getElementById('group-picker');
+	const selectedGroupDisplay = document.getElementById('selected-group');
+
+	deleteGroupBtn?.addEventListener('click', async () => {
+		let groupId;
+
+		// ① 入力値がある場合は優先
+		if (groupPicker?.value.trim() !== '') {
+			groupId = parseInt(groupPicker.value, 10);
+		}
+
+		// ② 入力値がない場合は「選択中: ○」から抽出
+		if (!groupId || isNaN(groupId)) {
+			const match = selectedGroupDisplay.textContent.match(/選択中:\s*(\d+)/);
+			if (match) groupId = parseInt(match[1], 10);
+		}
+
+		if (!groupId || isNaN(groupId)) {
+			alert('削除するグループIDが選択されていません');
+			return;
+		}
+
+		if (!confirm(`グループID ${groupId} のスニペットをすべて削除しますか？`)) return;
+
+		const contextPath = document.body.dataset.contextPath || '';
+		try {
+			const res = await fetch(`${contextPath}/SnippetGroupDeleteServlet`, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+				body: 'groupId=' + encodeURIComponent(groupId)
+			});
+
+			if (!res.ok) throw new Error(`削除失敗 status=${res.status}`);
+
+			// UI 側も論理削除
+			const columns = document.querySelectorAll(`.code-column[data-group-id='${groupId}']`);
+			columns.forEach(col => {
+				if (!col.classList.contains('deleted')) {
+					col.classList.add('deleted');
+
+					const actions = col.querySelector('.snippet-actions');
+					if (actions) {
+						actions.innerHTML = `<button type="button" class="btn-restore-snippet">復元</button>`;
+					}
+
+					const title = col.querySelector('h4');
+					if (title && !title.querySelector('.deleted')) {
+						const span = document.createElement('span');
+						span.className = 'deleted';
+						span.textContent = ' (削除済)';
+						title.appendChild(span);
+					}
+				}
+			});
+
+			alert(`グループID ${groupId} のスニペットをすべて削除しました`);
+		} catch (err) {
+			alert(err.message);
+			console.error(err);
+		}
+	});
 });
 
-// ===============================
-// スニペット復元
-// ===============================
-document.addEventListener('click', async (e) => {
 
-	if (!e.target.classList.contains('btn-restore-snippet')) return;
 
-	const column = e.target.closest('.code-column');
+// ===============================
+// 個別スニペット復元
+// ===============================
+async function restoreSnippet(column) {
 	if (!column) return;
-
 	const snippetId = column.dataset.snippetId;
 	if (!snippetId) return;
-
 	if (!confirm('このスニペットを復元しますか？')) return;
 
 	const contextPath = document.body.dataset.contextPath || '';
+	const res = await fetch(`${contextPath}/SnippetRestoreServlet`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+		body: 'snippetId=' + encodeURIComponent(snippetId)
+	});
+	if (!res.ok) throw new Error('復元に失敗しました');
 
-	try {
-		const res = await fetch(`${contextPath}/SnippetRestoreServlet`, {
-			method: 'POST',
-			headers: {
-				'Content-Type': 'application/x-www-form-urlencoded'
-			},
-			body: 'snippetId=' + encodeURIComponent(snippetId)
-		});
+	column.classList.remove('deleted');
+	column.querySelector('.deleted')?.remove();
+	const actions = column.querySelector('.snippet-actions');
+	actions.innerHTML = `
+        <button type="button" class="btn-edit-snippet">編集</button>
+        <button type="button" class="btn-delete-snippet">削除</button>
+    `;
+}
 
-		if (!res.ok) throw new Error('復元に失敗しました');
+// ===============================
+// クリックイベント集約
+// ===============================
+document.addEventListener('click', e => {
+	const column = e.target.closest('.code-column');
 
-		// ===== UI復元 =====
-		column.classList.remove('deleted');
+	if (e.target.classList.contains('btn-delete-snippet')) {
+		deleteSnippet(column).catch(console.error);
+		return;
+	}
 
-		// (削除済) 表示を除去
-		column.querySelector('.deleted')?.remove();
+	if (e.target.classList.contains('btn-restore-snippet')) {
+		restoreSnippet(column).catch(console.error);
+		return;
+	}
 
-		// 操作ボタン復活
-		const actions = column.querySelector('.snippet-actions');
-		actions.innerHTML = `
-            <button type="button" class="btn-edit-snippet">編集</button>
-            <button type="button" class="btn-delete-snippet">削除</button>
-        `;
-
-		console.log('UI + DB 復元 完了');
-
-	} catch (err) {
-		alert(err.message);
-		console.error(err);
+	if (e.target.classList.contains('btn-delete-group')) {
+		const groupId = column?.dataset.groupId;
+		deleteGroup(groupId).catch(console.error);
+		return;
 	}
 });
-
-
 
 // ===============================
 // 初期化

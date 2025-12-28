@@ -72,14 +72,12 @@
 }
 
 /* タイトル・コード部分も薄く */
-.code-column.deleted h4
-	{
+.code-column.deleted h4 {
 	color: #999;
-	background: #f0f2f5;   
+	background: #f0f2f5;
 }
 
-.code-column.deleted pre, .code-column.deleted code
-	{
+.code-column.deleted pre, .code-column.deleted code {
 	color: #999;
 	background-color: #f7f7f8; /* コードボックスは薄いグレー */
 }
@@ -174,9 +172,15 @@
 
 			<div id="hint">入力が空のとき、ホイールでグループIDを選択できます</div>
 
+			<!-- 選択中表示 -->
 			<div id="selected-group">
 				選択中: - /
 				<%=request.getAttribute("allGroups") != null ? ((List<?>) request.getAttribute("allGroups")).size() : 0%>
+			</div>
+
+			<!-- ★ グループ一括削除ボタン（選択中表示から少し離して配置） -->
+			<div style="margin-top: 6px;">
+				<button type="button" class="btn-delete-group">選択中グループを削除</button>
 			</div>
 
 			<!-- ===== グループ表示 ===== -->
@@ -217,7 +221,8 @@
 						%>
 
 						<div class="code-column<%=s.isDeleted() ? " deleted" : ""%>"
-							data-snippet-id="<%=s.getId()%>">
+							data-snippet-id="<%=s.getId()%>"
+							data-group-id="<%=group.getId()%>">
 
 							<h4>
 								<%=HtmlEscapeUtil.escapeAndNormalize(s.getTitle())%>
@@ -247,7 +252,7 @@
 
 							<pre class="code-box<%=s.isDeleted() ? " deleted" : ""%>">
 <code><%=HtmlEscapeUtil.escapeAndNormalize(s.getCode())%></code>
-							</pre>
+                    </pre>
 						</div>
 
 						<%
@@ -277,8 +282,5 @@
 				%>
 			</div>
 		</div>
-	</div>
-
-
 </body>
 </html>

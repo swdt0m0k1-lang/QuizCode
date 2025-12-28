@@ -132,6 +132,17 @@ public class CodeSnippetDAO {
 			throw new RuntimeException(e);
 		}
 	}
+	
+	//コードグループの一括削除 (論理)
+	public int logicalDeleteByGroupId(int groupId) throws SQLException {
+	    String sql = "UPDATE CODE_SNIPPETS SET DELETED = TRUE WHERE GROUP_ID = ?";
+	    try (Connection conn = DbUtil.getConnection();
+	         PreparedStatement ps = conn.prepareStatement(sql)) {
+	        ps.setInt(1, groupId);
+	        return ps.executeUpdate(); // 更新件数を返す
+	    }
+	}
+	
 
 	/* =========================
 	 * 共通マッピング
