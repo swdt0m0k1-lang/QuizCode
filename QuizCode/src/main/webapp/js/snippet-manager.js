@@ -365,23 +365,22 @@ function initDeletedToggle() {
 
 	let showDeleted = true; // 初期は表示状態
 
+	// 初期表示状態を反映
+	document.querySelectorAll('.code-column.deleted').forEach(col => {
+		col.style.display = showDeleted ? 'flex' : 'none';
+	});
+	toggleDeletedBtn.textContent = showDeleted ? '削除済スニペットを隠す' : '削除済スニペットを表示';
+
 	toggleDeletedBtn.addEventListener('click', () => {
 		showDeleted = !showDeleted;
 		document.querySelectorAll('.code-column.deleted').forEach(col => {
 			col.style.display = showDeleted ? 'flex' : 'none';
 		});
-		toggleDeletedBtn.textContent = showDeleted
-			? '削除済スニペットを非表示'
-			: '削除済スニペットを表示';
+		// ボタンラベルも切り替え
+		toggleDeletedBtn.textContent = showDeleted ? '削除済スニペットを隠す' : '削除済スニペットを表示';
 	});
-
-	// 初期表示状態を反映（trueなので非表示にはしない）
-	document.querySelectorAll('.code-column.deleted').forEach(col => {
-		col.style.display = 'flex';
-	});
-	// ボタンの初期ラベル
-	toggleDeletedBtn.textContent = '削除済スニペットを非表示';
 }
+
 
 // ===============================
 // クリックイベント集約
