@@ -172,15 +172,18 @@
 
 			<div id="hint">入力が空のとき、ホイールでグループIDを選択できます</div>
 
-			<!-- 選択中表示 -->
 			<div id="selected-group">
-				選択中: - /
+				選択中: -
 				<%=request.getAttribute("allGroups") != null ? ((List<?>) request.getAttribute("allGroups")).size() : 0%>
 			</div>
 
-			<!-- ★ グループ一括削除ボタン（選択中表示から少し離して配置） -->
 			<div style="margin-top: 6px;">
 				<button type="button" class="btn-delete-group">選択中グループを削除</button>
+			</div>
+
+			<!-- ★ 論理削除スニペット表示切替ボタン -->
+			<div style="margin: 6px 0;">
+				<button type="button" id="toggle-deleted-btn">削除済スニペットを表示</button>
 			</div>
 
 			<!-- ===== グループ表示 ===== -->
@@ -219,7 +222,6 @@
 						for (int i = 0; i < snippets.size(); i++) {
 							CodeSnippet s = snippets.get(i);
 						%>
-
 						<div class="code-column<%=s.isDeleted() ? " deleted" : ""%>"
 							data-snippet-id="<%=s.getId()%>"
 							data-group-id="<%=group.getId()%>">
@@ -252,7 +254,7 @@
 
 							<pre class="code-box<%=s.isDeleted() ? " deleted" : ""%>">
 <code><%=HtmlEscapeUtil.escapeAndNormalize(s.getCode())%></code>
-                    </pre>
+							</pre>
 						</div>
 
 						<%
@@ -282,5 +284,6 @@
 				%>
 			</div>
 		</div>
+	</div>
 </body>
 </html>
