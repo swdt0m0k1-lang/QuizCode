@@ -15,16 +15,13 @@
 <link rel="stylesheet"
 	href="${pageContext.request.contextPath}/css/layout-all.css">
 
-<!-- ★ JSは1回だけ読み込む -->
+<!-- JS -->
 <script defer
 	src="${pageContext.request.contextPath}/js/snippet-manager.js"></script>
 </head>
 
 <style>
 /* ===== JSP内のレイアウト調整（競合回避版） ===== */
-
-/* 外部CSSで定義した column-resizer, vertical-resizer のスタイルを活かすため、
-   ここではレイアウト上の最小限の設定のみ記述します */
 .code-columns {
 	display: flex;
 	width: 100%;
@@ -44,16 +41,49 @@
 	box-sizing: border-box;
 }
 
-/* code-area の高さはJSで制御されるため、初期値のみ設定 */
 .code-area {
 	display: flex;
 	flex-direction: column;
 	height: 300px;
 	min-height: 10px;
 }
-</style>
-<body>
+/* ===== 論理削除されたスニペット（薄いグレー） ===== */
+.code-column.deleted {
+	background-color: #f6f6f6; /* かなり薄め */
+	color: #999;
+	border: 1px solid #e0e0e0;
+}
 
+/* タイトル */
+.code-column.deleted h4 {
+	color: #888;
+}
+
+/* 削除済ラベル */
+.code-column.deleted .deleted {
+	color: #aaa;
+	font-size: 0.9em;
+}
+
+/* コード表示 */
+.code-column.deleted pre, .code-column.deleted code {
+	background-color: #f8f8f8;
+	color: #aaa;
+}
+
+/* 操作エリア */
+.code-column.deleted .snippet-actions {
+	opacity: 0.5;
+}
+
+/* 念のためボタン無効 */
+.code-column.deleted button {
+	pointer-events: none;
+}
+</style>
+
+<!-- ★ contextPath を JS に渡すための修正点 -->
+<body data-context-path="${pageContext.request.contextPath}">
 	<div class="page">
 
 		<form action="CodeFormRegisterServlet" method="post">
@@ -81,10 +111,10 @@
 			<div class="vertical-resizer"></div>
 
 			<div class="editor-actions code-controls">
-				<button type="button" class="code-btn minus" id="btn-remove-code">
+				<button type="button" class="code-btn minus">
 					<span class="symbol">−</span> <span class="label">コードを削除</span>
 				</button>
-				<button type="button" class="code-btn plus" id="btn-add-code">
+				<button type="button" class="code-btn plus">
 					<span class="symbol">＋</span> <span class="label">コードを追加</span>
 				</button>
 			</div>
@@ -94,27 +124,22 @@
 					id="btn-normalize-columns">均等幅に揃える</button>
 			</div>
 
-			<!-- 登録 -->
 			<div class="editor-actions submit-area">
 				<button type="submit">登録</button>
 			</div>
-
 		</form>
 
 		<!-- ===== グループ選択 ===== -->
 		<div class="picker-container">
 			<label for="group-picker">登録されたグループ:</label> <input type="number"
 				id="group-picker" min="1" placeholder="ID入力またはホイールで選択">
+
 			<div id="hint">入力が空のとき、ホイールでグループIDを選択できます</div>
-			<!-- 最大グループ数も表示 -->
+
 			<div id="selected-group">
 				選択中: - /
-				<%=request.getAttribute("allGroups") != null
-		? ((java.util.List) request.getAttribute("allGroups")).size()
-		: 0%>
+				<%=request.getAttribute("allGroups") != null ? ((List<?>) request.getAttribute("allGroups")).size() : 0%>
 			</div>
-
-
 
 			<!-- ===== グループ表示 ===== -->
 			<div id="group-container">
@@ -139,7 +164,7 @@
 						}
 						%>
 					</div>
-					<!-- 均等化ボタン追加 -->
+
 					<div>
 						<button type="button" class="btn-normalize-columns">均等化</button>
 					</div>
@@ -149,9 +174,13 @@
 					%>
 					<div class="code-columns">
 						<%
-						for (CodeSnippet s : snippets) {
+						for (int i = 0; i < snippets.size(); i++) {
+							CodeSnippet s = snippets.get(i);
 						%>
-						<div class="code-column" data-snippet-id="<%=s.getId()%>">
+
+						<div class="code-column<%=s.isDeleted() ? " deleted" : ""%>"
+							data-snippet-id="<%=s.getId()%>">
+
 							<h4>
 								<%=HtmlEscapeUtil.escapeAndNormalize(s.getTitle())%>
 								<%
@@ -163,7 +192,6 @@
 								%>
 							</h4>
 
-							<!-- 編集・削除ボタン -->
 							<div class="snippet-actions">
 								<%
 								if (!s.isDeleted()) {
@@ -179,16 +207,23 @@
 								%>
 							</div>
 
-							<pre class="code-box">
+							<pre class="code-box<%=s.isDeleted() ? " deleted" : ""%>">
 <code><%=HtmlEscapeUtil.escapeAndNormalize(s.getCode())%></code>
-        </pre>
+							</pre>
 						</div>
+
+						<%
+						if (i < snippets.size() - 1) {
+						%>
 						<div class="column-resizer"></div>
 						<%
-}
-%>
-					</div>
+						}
+						%>
 
+						<%
+						}
+						%>
+					</div>
 					<%
 					} else {
 					%>
@@ -203,5 +238,9 @@
 				}
 				%>
 			</div>
+		</div>
+	</div>
+
+
 </body>
 </html>

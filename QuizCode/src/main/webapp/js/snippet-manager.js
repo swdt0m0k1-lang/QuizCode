@@ -235,6 +235,62 @@ function initSnippetGroups() {
 }
 
 // ===============================
+// スニペット削除（論理削除）
+// ===============================
+document.addEventListener('click', async (e) => {
+
+	if (!e.target.classList.contains('btn-delete-snippet')) return;
+
+	const column = e.target.closest('.code-column');
+	if (!column) return;
+
+	const snippetId = column.dataset.snippetId;
+	if (!snippetId) return;
+
+	if (column.classList.contains('deleted')) return;
+	if (!confirm('このスニペットを削除しますか？')) return;
+
+	const contextPath = document.body.dataset.contextPath || '';
+
+	try {
+		const res = await fetch(`${contextPath}/SnippetDeleteServlet`, {
+			method: 'POST',
+			headers: {
+				'Content-Type': 'application/x-www-form-urlencoded'
+			},
+			body: 'snippetId=' + encodeURIComponent(snippetId)
+		});
+
+		if (!res.ok) {
+			throw new Error(`削除失敗 status=${res.status}`);
+		}
+
+		// ===== UI論理削除 =====
+		column.classList.add('deleted');
+
+		const actions = column.querySelector('.snippet-actions');
+		if (actions) {
+			actions.innerHTML = '<span>削除済のため操作不可</span>';
+		}
+
+		const title = column.querySelector('h4');
+		if (title && !title.querySelector('.deleted')) {
+			const span = document.createElement('span');
+			span.className = 'deleted';
+			span.textContent = ' (削除済)';
+			title.appendChild(span);
+		}
+
+		console.log('UI + DB 論理削除 完了');
+
+	} catch (err) {
+		alert(err.message);
+		console.error(err);
+	}
+});
+
+
+// ===============================
 // 初期化
 // ===============================
 document.addEventListener('DOMContentLoaded', () => {
