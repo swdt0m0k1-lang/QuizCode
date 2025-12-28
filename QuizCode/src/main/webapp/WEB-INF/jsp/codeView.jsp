@@ -21,8 +21,9 @@ List<Choice> choices = (List<Choice>) request.getAttribute("choices");
 <link rel="stylesheet"
 	href="${pageContext.request.contextPath}/css/layout-all.css">
 
-<!-- JS（上下・左右リサイズ） -->
-<script src="${pageContext.request.contextPath}/js/resizer.js"></script>
+<!-- JS -->
+<script defer
+	src="${pageContext.request.contextPath}/js/snippet-manager.js"></script>
 
 </head>
 
@@ -77,7 +78,7 @@ List<Choice> choices = (List<Choice>) request.getAttribute("choices");
 		</div>
 
 		<!-- 上下リサイザー -->
-		<div class="resizer"></div>
+		<div class="vertical-resizer"></div>
 
 		<!-- 下：問題 -->
 		<div class="quiz-area">

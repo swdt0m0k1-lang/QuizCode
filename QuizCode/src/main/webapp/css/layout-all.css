@@ -1,18 +1,15 @@
 /* ==================================================
-   1. ベース（html / body）
+   1. ベース
 ================================================== */
 html,
 body {
 	height: 100%;
 	margin: 0;
-	overflow: hidden;
 	font-family: ui-sans-serif, Arial, sans-serif;
 	background: #f9f9f9;
 }
 
-/* ==================================================
-   2. ページ全体レイアウト
-================================================== */
+/* ページ共通（縦flex） */
 .page {
 	display: flex;
 	flex-direction: column;
@@ -20,10 +17,8 @@ body {
 }
 
 /* ==================================================
-   3. 上部：コード入力エリア
+   2. 入力エリア共通（グループ名・コード入力）
 ================================================== */
-
-/* グループ名入力 */
 .group-title-area input[type="text"] {
 	width: 200px;
 	height: 36px;
@@ -33,9 +28,9 @@ body {
 	border: 1px solid #ccc;
 }
 
-/* コードエリア全体（高さはJSが変更） */
+/* コードエリア枠（高さはJS等で調整される想定） */
 .code-area {
-	flex: 0 0 55%;
+	flex: 1 1 auto;
 	min-height: 150px;
 	display: flex;
 	flex-direction: column;
@@ -45,24 +40,34 @@ body {
 
 /* 横並びカラム */
 .code-columns {
-	flex: 1;
+	flex: 1 1 auto;
+	min-height: 0;
 	display: flex;
-	padding: 16px;
 	gap: 8px;
-	overflow: hidden;
+	width: 100%;
 }
 
-/* 各コードカラム */
+/* 各カラム */
 .code-column {
 	flex: 1 1 0;
 	min-width: 50px;
+	padding: 6px;
+	box-sizing: border-box;
 	display: flex;
 	flex-direction: column;
+	color: #000;
+}
+
+.code-column textarea {
+	flex: 1 1 auto;
+	min-height: 0;
 }
 
 /* 入力 */
 .code-column input,
 .code-column textarea {
+	width: 100%;
+	box-sizing: border-box;
 	font-family: ui-monospace, Consolas, monospace;
 	font-size: 14px;
 	border: 1px solid #ccc;
@@ -77,7 +82,7 @@ body {
 }
 
 /* ==================================================
-   4. コード表示（教材・スニペット共通）
+   3. コード表示共通
 ================================================== */
 .code-box {
 	flex: 1;
@@ -93,10 +98,8 @@ body {
 }
 
 /* ==================================================
-   5. リサイザー
+   4. リサイザー共通
 ================================================== */
-
-/* ドラッグ中は選択禁止 */
 body.resizing-active {
 	user-select: none;
 	-webkit-user-select: none;
@@ -148,7 +151,6 @@ body.resizing-active {
 	transition: background 0.2s, transform 0.2s;
 }
 
-/* ホバー・ドラッグ演出 */
 .column-resizer:hover::after,
 .vertical-resizer:hover::after {
 	background: #b0c4ff;
@@ -161,7 +163,7 @@ body.resizing-active {
 }
 
 /* ==================================================
-   6. 操作ボタン
+   5. 操作ボタン共通
 ================================================== */
 .editor-actions {
 	margin: 0;
@@ -196,17 +198,6 @@ body.resizing-active {
 	background: #e0e0ff;
 }
 
-.editor-actions.code-controls .symbol {
-	font-size: 18px;
-	font-weight: bold;
-	line-height: 1;
-}
-
-.editor-actions.code-controls .label {
-	font-size: 11px;
-	line-height: 1.1;
-}
-
 /* 登録ボタン */
 .editor-actions.submit-area {
 	display: flex;
@@ -227,7 +218,7 @@ body.resizing-active {
 }
 
 /* ==================================================
-   7. スニペット表示エリア
+   6. スニペット表示共通
 ================================================== */
 .snippet-area {
 	flex: 1 1 auto;
@@ -262,7 +253,7 @@ body.resizing-active {
 }
 
 /* ==================================================
-   8. グループピッカー
+   7. グループピッカー共通
 ================================================== */
 .picker-container {
 	display: flex;
@@ -293,7 +284,7 @@ body.resizing-active {
 }
 
 /* ==================================================
-   9. 表示カード
+   8. 表示カード共通
 ================================================== */
 .display-card {
 	margin-top: 20px;
@@ -317,4 +308,54 @@ body.resizing-active {
 	padding: 2px 8px;
 	border-radius: 4px;
 	font-size: 12px;
+}
+
+/* ==================================================
+   論理削除（共通）
+================================================== */
+.code-column.deleted {
+	color: #999;
+}
+
+.code-column.deleted h4 {
+	color: #999;
+}
+
+.code-column.deleted pre,
+.code-column.deleted code {
+	color: #999;
+	background-color: #f7f7f8;
+}
+
+.code-column.deleted span.deleted {
+	color: #aaa;
+	font-size: 0.9em;
+}
+
+.code-column.deleted .snippet-actions {
+	opacity: 0.6;
+}
+
+.code-column.deleted .btn-restore-snippet {
+	background-color: #e6f4ea;
+	color: #1e7e34;
+	border: 1px solid #a3d7b0;
+	font-weight: bold;
+	opacity: 1;
+	cursor: pointer;
+	pointer-events: auto;
+	transition: background 0.2s, border-color 0.2s;
+}
+
+.code-column.deleted .btn-restore-snippet:hover {
+	background-color: #c8f0d6;
+	border-color: #7fc58f;
+}
+
+/* deletedでない列は黒を優先（共通化するならここ） */
+.code-column:not(.deleted),
+.code-column:not(.deleted) h4,
+.code-column:not(.deleted) pre,
+.code-column:not(.deleted) code {
+	color: #000 !important;
 }

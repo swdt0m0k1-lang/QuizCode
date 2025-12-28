@@ -21,147 +21,54 @@
 
 <style>
 /* ==================================================
-   基本レイアウト（上下リサイザー用）
+   codeForm.jsp 専用（上下分割・この画面の配置だけ）
 ================================================== */
+
+/* この画面は上下リサイズ前提なので、全体スクロールは閉じる */
 html, body {
-	height: 100%;
-	margin: 0;
-	font-family: sans-serif;
+	overflow: hidden;
 }
 
-.page {
-	display: flex;
-	flex-direction: column;
-	height: 100vh;
-}
-
-/* グループ1 */
-/* group1 の flex-basis を 0 にして JS で高さを制御しやすくします */
+/* 上：入力エリア（JSで高さを変える） */
 .group1 {
 	flex: 0 0 400px;
 	max-height: 100%;
-	min-height: 0px;
+	min-height: 0;
 	overflow: auto;
 }
 
 .group1 form {
 	display: flex;
-	max-height: 400px; /* 最大高さを追加 */
 	flex-direction: column;
-	flex: 1 1 auto; /* 入力エリアが伸縮 */
+	height: 100%;
+	min-height: 0;
 }
 
-/* group2 が残りの領域を正しく奪い合うように設定 */
+/* 下：表示エリア */
 .group2 {
-	flex: 1; /* 1 1 0% と同義 */
-	min-height: 15px; /* 下側が完全に消えてリサイクルできなくなるのを防ぐ */
+	flex: 1;
+	min-height: 15px; /* 下が消えない保険 */
 	overflow: auto;
 }
 
-/* リサイザー */
-.vertical-resizer {
-	height: 16px; /* 少し太くすると掴みやすくなります */
-	margin: 8px 0 16px 0;
-	cursor: row-resize;
-	position: relative;
-	background: transparent;
-	flex-shrink: 0;
-	z-index: 10;
-	transition: background 0.2s;
-}
-
-/* ==================================================
-   コード列スタイル
-================================================== */
-.code-columns {
+/* ピッカー行（直書きstyleをクラス化） */
+.picker-container--row {
 	display: flex;
-	width: 100%;
-}
-
-.code-column {
-	flex: 1 1 0;
-	min-width: 120px;
-	padding: 6px;
-	box-sizing: border-box;
-	display: flex;
-	flex-direction: column;
-	color: #000;
-}
-
-.code-column input, .code-column textarea {
-	width: 100%;
-	box-sizing: border-box;
-	font-family: ui-monospace, Consolas, monospace;
-	font-size: 14px;
-	border: 1px solid #ccc;
-	padding: 6px;
-	border-radius: 4px;
-}
-
-.code-column textarea {
-	flex: 1;
-	margin-top: 4px;
-	resize: none;
-}
-
-/* ==================================================
-   論理削除スタイル
-================================================== */
-.code-column.deleted {
-	color: #999;
-}
-
-.code-column.deleted h4 {
-	color: #999;
-}
-
-.code-column.deleted pre, .code-column.deleted code {
-	color: #999;
-	background-color: #f7f7f8;
-}
-
-.code-column.deleted span.deleted {
-	color: #aaa;
-	font-size: 0.9em;
-}
-
-.code-column.deleted .snippet-actions {
-	opacity: 0.6;
-}
-
-.code-column.deleted .btn-restore-snippet {
-	background-color: #e6f4ea;
-	color: #1e7e34;
-	border: 1px solid #a3d7b0;
-	font-weight: bold;
-	opacity: 1;
-	cursor: pointer;
-	pointer-events: auto;
-	transition: background 0.2s, border-color 0.2s;
-}
-
-.code-column.deleted .btn-restore-snippet:hover {
-	background-color: #c8f0d6;
-	border-color: #7fc58f;
-}
-
-.code-column:not(.deleted), .code-column:not(.deleted) h4, .code-column:not(.deleted) pre,
-	.code-column:not(.deleted) code {
-	color: #000 !important;
-}
-
-.picker-container {
-	display: flex;
-	justify-content: space-between;
 	align-items: flex-start;
+	justify-content: space-between;
 	width: 100%;
+	position: relative;
 	margin-bottom: 12px;
 }
 
-.group1-info {
-	flex: 1 1 auto;
+.group1-info--stack {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-width: 180px;
 }
 
+/* 中央下に固定するボタン群（この画面固有） */
 .group2-buttons {
 	position: absolute;
 	bottom: 0;
@@ -237,12 +144,10 @@ html, body {
          ========================= -->
 		<div class="group2">
 			<!-- グループ選択と操作ボタン -->
-			<div class="picker-container"
-				style="display: flex; align-items: flex-start; justify-content: space-between; width: 100%; position: relative; margin-bottom: 12px;">
+			<div class="picker-container picker-container--row">
 
-				<!-- 左側：グループ1（縦並び） -->
-				<div class="group1-info"
-					style="display: flex; flex-direction: column; gap: 4px; min-width: 180px;">
+				<!-- 左側：グループ情報 -->
+				<div class="group1-info group1-info--stack">
 					<label for="group-picker">登録されたグループ:</label> <input type="number"
 						id="group-picker" min="1" placeholder="ID入力またはホイールで選択">
 					<div id="hint">入力が空のとき、ホイールでグループIDを選択できます</div>
@@ -252,8 +157,7 @@ html, body {
 					</div>
 				</div>
 
-				<!-- 中央：グループ2（ボタン群・下付き） -->
-				<!-- 中央：グループ2（ボタン群・下付き・縦並び） -->
+				<!-- 中央：ボタン群（固定） -->
 				<div class="group2-buttons">
 					<button type="button" class="btn-delete-group">選択中グループを削除</button>
 					<button type="button" id="toggle-deleted-btn">削除済スニペットを表示</button>
@@ -324,7 +228,7 @@ html, body {
 							</div>
 							<pre class="code-box<%=s.isDeleted() ? " deleted" : ""%>">
 <code><%=HtmlEscapeUtil.escapeAndNormalize(s.getCode())%></code>
-                        </pre>
+							</pre>
 						</div>
 						<%
 						if (i < snippets.size() - 1) {
@@ -357,14 +261,12 @@ html, body {
 	<script>
 	const resizer = document.querySelector('.vertical-resizer');
 	const group1 = document.querySelector('.group1');
-	const page = document.querySelector('.page');
 	let isDragging = false;
 
 	resizer.addEventListener('mousedown', (e) => {
 	    isDragging = true;
 	    document.body.style.cursor = 'row-resize';
-	    // テキスト選択などを防止
-	    e.preventDefault(); 
+	    e.preventDefault();
 	});
 
 	document.addEventListener('mouseup', () => {
@@ -377,23 +279,18 @@ html, body {
 
 	    const containerHeight = window.innerHeight;
 	    const resizerHeight = resizer.offsetHeight;
-	    const minGroup2Height = 15; // 下のエリアを最低限残す高さ
+	    const minGroup2Height = 15;
 
 	    let newHeight = e.clientY;
 
-	    // 最小値：0（上端）
 	    if (newHeight < 0) newHeight = 0;
 
-	    // 最大値：画面の高さ - リサイザーの高さ - 下の最低確保分
 	    const maxHeight = containerHeight - resizerHeight - minGroup2Height;
 	    if (newHeight > maxHeight) newHeight = maxHeight;
 
 	    group1.style.flexBasis = newHeight + 'px';
 	});
-
-
-</script>
-
+	</script>
 
 </body>
 </html>
