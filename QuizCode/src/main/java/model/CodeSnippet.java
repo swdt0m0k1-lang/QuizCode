@@ -3,6 +3,10 @@ package model;
 import java.sql.Timestamp;
 
 public class CodeSnippet {
+
+	// =========================
+	// フィールド
+	// =========================
 	private int id; // 自動採番ID
 	private int groupId; // 紐づくグループID
 	private String title; // スニペットタイトル
@@ -11,6 +15,9 @@ public class CodeSnippet {
 	private Timestamp createdAt; // 作成日時
 	private Timestamp updatedAt; // 更新日時
 
+	// =========================
+	// コンストラクタ
+	// =========================
 	public CodeSnippet(int id, int groupId, String title, String code, boolean deleted,
 			Timestamp createdAt, Timestamp updatedAt) {
 		this.id = id;
@@ -22,7 +29,9 @@ public class CodeSnippet {
 		this.updatedAt = updatedAt;
 	}
 
-	// ID getter/setter
+	// =========================
+	// getter / setter
+	// =========================
 	public int getId() {
 		return id;
 	}
@@ -31,12 +40,14 @@ public class CodeSnippet {
 		this.id = id;
 	}
 
-	// GroupID getter
 	public int getGroupId() {
 		return groupId;
 	}
 
-	// Title getter/setter
+	public void setGroupId(int groupId) {
+		this.groupId = groupId;
+	}
+
 	public String getTitle() {
 		return title;
 	}
@@ -45,7 +56,6 @@ public class CodeSnippet {
 		this.title = title;
 	}
 
-	// Code getter/setter
 	public String getCode() {
 		return code;
 	}
@@ -54,7 +64,6 @@ public class CodeSnippet {
 		this.code = code;
 	}
 
-	// Deleted getter/setter
 	public boolean isDeleted() {
 		return deleted;
 	}
@@ -63,7 +72,6 @@ public class CodeSnippet {
 		this.deleted = deleted;
 	}
 
-	// CreatedAt getter/setter
 	public Timestamp getCreatedAt() {
 		return createdAt;
 	}
@@ -72,12 +80,26 @@ public class CodeSnippet {
 		this.createdAt = createdAt;
 	}
 
-	// UpdatedAt getter/setter
 	public Timestamp getUpdatedAt() {
 		return updatedAt;
 	}
 
 	public void setUpdatedAt(Timestamp updatedAt) {
 		this.updatedAt = updatedAt;
+	}
+
+	// =========================
+	// デバッグ用 toString()
+	// =========================
+	@Override
+	public String toString() {
+		return "CodeSnippet{" +
+				"id=" + id +
+				", groupId=" + groupId +
+				", title='" + title + '\'' +
+				", deleted=" + deleted +
+				", createdAt=" + createdAt +
+				", updatedAt=" + updatedAt +
+				'}';
 	}
 }

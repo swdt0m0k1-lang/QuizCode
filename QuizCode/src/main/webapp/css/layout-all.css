@@ -1,0 +1,393 @@
+/* ==================================================
+   1. ベース
+================================================== */
+html,
+body {
+	height: 100%;
+	margin: 0;
+	font-family: ui-sans-serif, Arial, sans-serif;
+	background: #f9f9f9;
+}
+
+/* ページ共通（縦flex） */
+.page {
+	display: flex;
+	flex-direction: column;
+	min-height: 100vh;
+}
+
+/* ==================================================
+   2. 入力エリア共通（グループ名・コード入力）
+================================================== */
+.group-title-area input[type="text"] {
+	width: 200px;
+	height: 36px;
+	font-size: 16px;
+	padding: 4px 8px;
+	border-radius: 6px;
+	border: 1px solid #ccc;
+}
+
+/* コードエリア枠（高さはJS等で調整される想定） */
+.code-area {
+	flex: 1 1 auto;
+	min-height: 150px;
+	display: flex;
+	flex-direction: column;
+	background: #fafafa;
+	overflow: auto;
+}
+
+/* 横並びカラム */
+.code-columns {
+	flex: 1 1 auto;
+	min-height: 0;
+	display: flex;
+	gap: 8px;
+	width: 100%;
+}
+
+/* 各カラム */
+.code-column {
+	flex: 1 1 0;
+	min-width: 50px;
+	padding: 6px;
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	color: #000;
+}
+
+.code-column textarea {
+	flex: 1 1 auto;
+	min-height: 0;
+}
+
+/* 入力 */
+.code-column input,
+.code-column textarea {
+	width: 100%;
+	box-sizing: border-box;
+	font-family: ui-monospace, Consolas, monospace;
+	font-size: 14px;
+	border: 1px solid #ccc;
+	padding: 6px;
+	border-radius: 4px;
+}
+
+.code-column textarea {
+	flex: 1;
+	margin-top: 4px;
+	resize: none;
+}
+
+/* ==================================================
+   3. コード表示共通
+================================================== */
+.code-box {
+	flex: 1;
+	background: #f7f7f8;
+	border: 1px solid #eee;
+	border-radius: 8px;
+	padding: 14px 18px;
+	font-family: ui-monospace, Consolas, monospace;
+	font-size: 13px;
+	line-height: 1.6;
+	white-space: pre;
+	overflow: auto;
+}
+
+/* ==================================================
+   4. リサイザー共通（左右・上下を統一）
+================================================== */
+body.resizing-active {
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+/* =========================
+   左右リサイザー（当たり判定太め＋中央ライン）
+========================= */
+.column-resizer {
+	width: 14px;
+	/* 当たり判定 */
+	flex: 0 0 14px;
+	cursor: col-resize;
+	position: relative;
+	background: transparent;
+	z-index: 10;
+}
+
+/* 見た目のライン */
+.column-resizer::before {
+	content: "";
+	position: absolute;
+	top: 10px;
+	bottom: 10px;
+	left: 50%;
+	width: 4px;
+	transform: translateX(-50%);
+	background: rgba(0, 0, 0, 0.18);
+	border-radius: 999px;
+	transition: background 0.15s ease, box-shadow 0.15s ease, width 0.15s ease;
+}
+
+/* hover：自然に強調（拡大はしない） */
+.column-resizer:hover::before {
+	background: rgba(80, 140, 255, 0.55);
+	box-shadow: 0 0 0 4px rgba(80, 140, 255, 0.12);
+	width: 5px;
+}
+
+/* active / dragging */
+.column-resizer.active::before,
+.column-resizer.is-dragging::before {
+	background: rgba(80, 140, 255, 0.95);
+	box-shadow: 0 0 0 6px rgba(80, 140, 255, 0.18),
+		0 0 18px rgba(80, 140, 255, 0.45);
+	width: 5px;
+}
+
+
+/* =========================
+   上下リサイザー（当たり判定太め＋中央ライン）
+========================= */
+.vertical-resizer {
+	height: 14px;
+	/* 当たり判定 */
+	flex: 0 0 14px;
+	cursor: row-resize;
+	position: relative;
+	background: transparent;
+	flex-shrink: 0;
+	z-index: 10;
+}
+
+/* 見た目のライン */
+.vertical-resizer::before {
+	content: "";
+	position: absolute;
+	left: 12px;
+	right: 12px;
+	top: 50%;
+	height: 3px;
+	transform: translateY(-50%);
+	background: rgba(0, 0, 0, 0.18);
+	border-radius: 999px;
+	transition: background 0.15s ease, box-shadow 0.15s ease, height 0.15s ease;
+}
+
+/* hover：自然に強調 */
+.vertical-resizer:hover::before {
+	background: rgba(80, 140, 255, 0.55);
+	box-shadow: 0 0 0 4px rgba(80, 140, 255, 0.12);
+	height: 4px;
+}
+
+/* active / dragging */
+.vertical-resizer.active::before,
+.vertical-resizer.is-dragging::before {
+	background: rgba(80, 140, 255, 0.95);
+	box-shadow: 0 0 0 6px rgba(80, 140, 255, 0.18),
+		0 0 18px rgba(80, 140, 255, 0.45);
+	height: 4px;
+}
+
+
+/* ==================================================
+   5. 操作ボタン共通
+================================================== */
+.editor-actions {
+	margin: 0;
+}
+
+.editor-actions button {
+	border-radius: 6px;
+	border: 1px solid #ccc;
+	cursor: pointer;
+	transition: background 0.2s;
+}
+
+/* コード追加・削除 */
+.editor-actions.code-controls {
+	display: flex;
+	justify-content: center;
+	gap: 12px;
+	margin-top: 10px;
+}
+
+.editor-actions.code-controls .code-btn {
+	width: 120px;
+	height: 36px;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	background: #f0f0f0;
+}
+
+.editor-actions.code-controls button:hover {
+	background: #e0e0ff;
+}
+
+/* 登録ボタン */
+.editor-actions.submit-area {
+	display: flex;
+	justify-content: flex-start;
+	margin-top: 12px;
+}
+
+.editor-actions.submit-area button {
+	width: 100px;
+	height: 36px;
+	font-size: 16px;
+	font-weight: bold;
+	background: #d0f0d0;
+}
+
+.editor-actions.submit-area button:hover {
+	background: #b0e0b0;
+}
+
+/* ==================================================
+   6. スニペット表示共通
+================================================== */
+.snippet-area {
+	flex: 1 1 auto;
+	min-height: 200px;
+	padding: 10px;
+	margin-top: 20px;
+	background: #fff;
+	overflow: auto;
+}
+
+.snippet-group {
+	display: none;
+	flex-direction: column;
+	gap: 10px;
+	margin-bottom: 30px;
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 0.2s;
+}
+
+.snippet-group.active {
+	display: flex;
+	opacity: 1;
+	pointer-events: auto;
+}
+
+.deleted {
+	color: #c00;
+	font-weight: bold;
+	font-size: 0.9em;
+	margin-left: 6px;
+}
+
+/* ==================================================
+   7. グループピッカー共通
+================================================== */
+.picker-container {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	padding: 10px;
+	background: #f0f2f5;
+	border-radius: 8px;
+}
+
+#group-picker {
+	width: 250px;
+	height: 36px;
+	font-size: 16px;
+	padding: 4px 8px;
+	border-radius: 6px;
+	border: 1px solid #ccc;
+}
+
+#hint {
+	font-size: 0.85em;
+	color: #666;
+}
+
+#selected-group {
+	font-weight: bold;
+	margin-top: 5px;
+}
+
+/* ==================================================
+   8. 表示カード共通
+================================================== */
+.display-card {
+	margin-top: 20px;
+	background: #fff;
+	border: 1px solid #e0e0e0;
+	border-radius: 8px;
+	box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+}
+
+.display-header {
+	padding: 15px;
+	border-bottom: 1px solid #f0f0f0;
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+}
+
+.status-badge.deleted {
+	background: #ffebee;
+	color: #c62828;
+	padding: 2px 8px;
+	border-radius: 4px;
+	font-size: 12px;
+}
+
+/* ==================================================
+   論理削除（共通）
+================================================== */
+.code-column.deleted {
+	color: #999;
+}
+
+.code-column.deleted h4 {
+	color: #999;
+}
+
+.code-column.deleted pre,
+.code-column.deleted code {
+	color: #999;
+	background-color: #f7f7f8;
+}
+
+.code-column.deleted span.deleted {
+	color: #aaa;
+	font-size: 0.9em;
+}
+
+.code-column.deleted .snippet-actions {
+	opacity: 0.6;
+}
+
+.code-column.deleted .btn-restore-snippet {
+	background-color: #e6f4ea;
+	color: #1e7e34;
+	border: 1px solid #a3d7b0;
+	font-weight: bold;
+	opacity: 1;
+	cursor: pointer;
+	pointer-events: auto;
+	transition: background 0.2s, border-color 0.2s;
+}
+
+.code-column.deleted .btn-restore-snippet:hover {
+	background-color: #c8f0d6;
+	border-color: #7fc58f;
+}
+
+/* deletedでない列は黒を優先（共通化するならここ） */
+.code-column:not(.deleted),
+.code-column:not(.deleted) h4,
+.code-column:not(.deleted) pre,
+.code-column:not(.deleted) code {
+	color: #000 !important;
+}

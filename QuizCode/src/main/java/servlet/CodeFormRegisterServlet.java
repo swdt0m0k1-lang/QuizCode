@@ -9,8 +9,9 @@ import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-import dao.CodeBlockDAO;
-import model.CodeBlock;
+import dao.CodeSnippetDAO;
+import dao.SnippetGroupDAO;
+import model.CodeSnippet;
 
 @WebServlet("/CodeFormRegisterServlet")
 public class CodeFormRegisterServlet extends HttpServlet {
@@ -21,38 +22,58 @@ public class CodeFormRegisterServlet extends HttpServlet {
 
 		request.setCharacterEncoding("UTF-8");
 
-		// フォームから送信されたタイトルとコードの配列を取得
+		String groupTitle = request.getParameter("groupTitle");
 		String[] titles = request.getParameterValues("title");
 		String[] codes = request.getParameterValues("code");
 
-		if (titles != null && codes != null) {
-			CodeBlockDAO dao = new CodeBlockDAO();
-			int groupId = 1; // 固定のグループID
+		if (groupTitle == null || groupTitle.isBlank()
+				|| titles == null || codes == null) {
+			response.sendRedirect("codeForm");
+			return;
+		}
 
-			int n = Math.min(titles.length, codes.length);
-			for (int i = 0; i < n; i++) {
-				String title = titles[i].trim();
-				String code = codes[i].trim();
+		CodeSnippetDAO snippetDao = new CodeSnippetDAO();
+		SnippetGroupDAO groupDao = new SnippetGroupDAO();
 
-				// 空タイトルか空コードならスキップ
-				if (title.isEmpty() && code.isEmpty())
-					continue;
+		int groupId;
+		try {
+			// ★ グループを作成
+			groupId = groupDao.insertAndGetId(groupTitle.trim());
+		} catch (SQLException e) {
+			throw new ServletException("グループ作成に失敗しました", e);
+		}
 
-				// 簡易整形（タブ→スペース、行末空白削除）
-				String formattedCode = code.replaceAll("\t", "    ").replaceAll(" +\n", "\n").trim();
+		int n = Math.min(titles.length, codes.length);
 
-				// CodeBlock を作成して DAO に登録
-				CodeBlock block = new CodeBlock(0, groupId, title, formattedCode);
-				try {
-					dao.insert(block);
-				} catch (SQLException e) {
-					e.printStackTrace();
-					throw new ServletException("コードブロックの登録に失敗しました", e);
-				}
+		for (int i = 0; i < n; i++) {
+
+			String title = titles[i] != null ? titles[i].trim() : "";
+			String code = codes[i] != null ? codes[i].trim() : "";
+
+			if (title.isEmpty() && code.isEmpty())
+				continue;
+
+			String formattedCode = code
+					.replace("\t", "    ")
+					.replaceAll(" +\n", "\n")
+					.trim();
+
+			CodeSnippet snippet = new CodeSnippet(
+					0,
+					groupId,
+					title,
+					formattedCode,
+					false,
+					null,
+					null);
+
+			try {
+				snippetDao.insert(snippet);
+			} catch (SQLException e) {
+				throw new ServletException("コード登録処理に失敗しました", e);
 			}
 		}
 
-		// 登録完了後は codeForm ページに戻す
 		response.sendRedirect("codeForm");
 	}
 }
