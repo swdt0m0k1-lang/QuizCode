@@ -35,7 +35,7 @@ body {
 	display: flex;
 	flex-direction: column;
 	background: #fafafa;
-	overflow: hidden;
+	overflow: auto;
 }
 
 /* 横並びカラム */
@@ -98,40 +98,64 @@ body {
 }
 
 /* ==================================================
-   4. リサイザー共通
+   4. リサイザー共通（左右・上下を統一）
 ================================================== */
 body.resizing-active {
 	user-select: none;
 	-webkit-user-select: none;
 }
 
-/* 左右リサイザー */
+/* =========================
+   左右リサイザー（当たり判定太め＋中央ライン）
+========================= */
 .column-resizer {
 	width: 14px;
+	/* 当たり判定 */
+	flex: 0 0 14px;
 	cursor: col-resize;
 	position: relative;
-	flex-shrink: 0;
 	background: transparent;
 	z-index: 10;
 }
 
-.column-resizer::after {
+/* 見た目のライン */
+.column-resizer::before {
 	content: "";
 	position: absolute;
-	left: 5px;
 	top: 10px;
 	bottom: 10px;
+	left: 50%;
 	width: 4px;
-	background: #ddd;
-	border-radius: 10px;
-	transition: background 0.2s, transform 0.2s;
+	transform: translateX(-50%);
+	background: rgba(0, 0, 0, 0.18);
+	border-radius: 999px;
+	transition: background 0.15s ease, box-shadow 0.15s ease, width 0.15s ease;
 }
 
-/* 上下リサイザー */
+/* hover：自然に強調（拡大はしない） */
+.column-resizer:hover::before {
+	background: rgba(80, 140, 255, 0.55);
+	box-shadow: 0 0 0 4px rgba(80, 140, 255, 0.12);
+	width: 5px;
+}
+
+/* active / dragging */
+.column-resizer.active::before,
+.column-resizer.is-dragging::before {
+	background: rgba(80, 140, 255, 0.95);
+	box-shadow: 0 0 0 6px rgba(80, 140, 255, 0.18),
+		0 0 18px rgba(80, 140, 255, 0.45);
+	width: 5px;
+}
+
+
+/* =========================
+   上下リサイザー（当たり判定太め＋中央ライン）
+========================= */
 .vertical-resizer {
-	height: 16px;
-	width: 100%;
-	margin: 8px 0 16px;
+	height: 14px;
+	/* 当たり判定 */
+	flex: 0 0 14px;
 	cursor: row-resize;
 	position: relative;
 	background: transparent;
@@ -139,28 +163,36 @@ body.resizing-active {
 	z-index: 10;
 }
 
-.vertical-resizer::after {
+/* 見た目のライン */
+.vertical-resizer::before {
 	content: "";
 	position: absolute;
-	top: 6px;
-	left: 0;
-	right: 0;
+	left: 12px;
+	right: 12px;
+	top: 50%;
+	height: 3px;
+	transform: translateY(-50%);
+	background: rgba(0, 0, 0, 0.18);
+	border-radius: 999px;
+	transition: background 0.15s ease, box-shadow 0.15s ease, height 0.15s ease;
+}
+
+/* hover：自然に強調 */
+.vertical-resizer:hover::before {
+	background: rgba(80, 140, 255, 0.55);
+	box-shadow: 0 0 0 4px rgba(80, 140, 255, 0.12);
 	height: 4px;
-	background: #ddd;
-	border-radius: 10px;
-	transition: background 0.2s, transform 0.2s;
 }
 
-.column-resizer:hover::after,
-.vertical-resizer:hover::after {
-	background: #b0c4ff;
-	transform: scale(1.1);
+/* active / dragging */
+.vertical-resizer.active::before,
+.vertical-resizer.is-dragging::before {
+	background: rgba(80, 140, 255, 0.95);
+	box-shadow: 0 0 0 6px rgba(80, 140, 255, 0.18),
+		0 0 18px rgba(80, 140, 255, 0.45);
+	height: 4px;
 }
 
-.column-resizer.active::after,
-.vertical-resizer.active::after {
-	background: #8aa8ff;
-}
 
 /* ==================================================
    5. 操作ボタン共通

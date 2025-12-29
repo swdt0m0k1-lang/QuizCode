@@ -25,6 +25,26 @@ List<Choice> choices = (List<Choice>) request.getAttribute("choices");
 <script defer
 	src="${pageContext.request.contextPath}/js/snippet-manager.js"></script>
 
+
+<style>
+/* このページは上下リサイズ前提で固定高 */
+.page {
+	height: 100vh;
+	min-height: 0;
+}
+
+/* 上（code-area）は height で制御するので flex と min-height を殺す */
+.page>.code-area {
+	flex: 0 0 auto !important;
+	min-height: 0 !important;
+}
+
+.quiz-area {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+}
+</style>
 </head>
 
 <body>
@@ -78,7 +98,8 @@ List<Choice> choices = (List<Choice>) request.getAttribute("choices");
 		</div>
 
 		<!-- 上下リサイザー -->
-		<div class="vertical-resizer"></div>
+		<div class="vertical-resizer" data-target=".code-area"
+			data-min-bottom="120"></div>
 
 		<!-- 下：問題 -->
 		<div class="quiz-area">

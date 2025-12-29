@@ -5,49 +5,81 @@ const MAX_COLUMNS = 6;
 const MIN_COLUMN_WIDTH = 80;
 
 // ===============================
-// 上下リサイズ
+// 上下リサイズ（height方式）
+// resizer: .vertical-resizer
+// top: data-target で指定（例 ".group1" / ".code-area"）
 // ===============================
 function initVerticalResizer() {
 	const resizer = document.querySelector('.vertical-resizer');
-	const codeArea = document.querySelector('.code-area');
-	if (!resizer || !codeArea || resizer.dataset.init) return;
+	if (!resizer || resizer.dataset.init) return;
 	resizer.dataset.init = 'true';
+
+	const page = document.querySelector('.page');
+	if (!page) return;
+
+	const selector =
+		resizer.dataset.target ||
+		(document.querySelector('.group1') ? '.group1' : null) ||
+		(document.querySelector('.code-area') ? '.code-area' : null);
+
+	if (!selector) return;
+
+	const top = document.querySelector(selector);
+	if (!top) return;
 
 	let isDragging = false;
 	let startY = 0;
 	let startHeight = 0;
 
-	resizer.addEventListener('mousedown', e => {
-		isDragging = true;
-		startY = e.clientY;
-		startHeight = codeArea.getBoundingClientRect().height;
+	// ★元のflexを退避（あとで戻せるように）
+	const originalFlex = top.style.flex;
 
+	resizer.addEventListener('mousedown', (e) => {
+		isDragging = true;
+
+		startY = e.clientY;
+		startHeight = top.getBoundingClientRect().height;
+
+		// ★flex:1 が効いてズレるのを防ぐ
+		top.style.flex = '0 0 auto';
+
+		resizer.classList.add('is-dragging');
 		document.body.style.cursor = 'row-resize';
 		document.body.classList.add('resizing-active');
 		e.preventDefault();
 	});
 
-	document.addEventListener('mousemove', e => {
+	document.addEventListener('mouseup', () => {
 		if (!isDragging) return;
+		isDragging = false;
+
+		// ★必要なら戻す（戻したくないならこの2行は消してOK）
+		top.style.flex = originalFlex;
+
+		resizer.classList.remove('is-dragging');
+		document.body.style.cursor = '';
+		document.body.classList.remove('resizing-active');
+	});
+
+	document.addEventListener('mousemove', (e) => {
+		if (!isDragging) return;
+
 		const deltaY = e.clientY - startY;
 		let newHeight = startHeight + deltaY;
 
-		const minHeight = 0;
-		const maxHeight = window.innerHeight * 0.8;
-		newHeight = Math.max(minHeight, Math.min(maxHeight, newHeight));
+		const resizerH = resizer.offsetHeight;
+		const minBottom = parseInt(resizer.dataset.minBottom || '50', 10);
 
-		codeArea.style.height = `${newHeight}px`;
-		codeArea.style.flex = `0 0 ${newHeight}px`;
-	});
+		// ★上限は viewport 基準の方がブレない（pageが伸びる可能性を排除）
+		const maxHeight = window.innerHeight - resizerH - minBottom;
 
-	document.addEventListener('mouseup', () => {
-		if (isDragging) {
-			isDragging = false;
-			document.body.style.cursor = '';
-			document.body.classList.remove('resizing-active');
-		}
+		if (newHeight < 0) newHeight = 0;
+		if (newHeight > maxHeight) newHeight = maxHeight;
+
+		top.style.height = newHeight + 'px';
 	});
 }
+
 
 // ===============================
 // 左右リサイズ

@@ -25,16 +25,18 @@
 ================================================== */
 
 /* この画面は上下リサイズ前提なので、全体スクロールは閉じる */
-html, body {
-	overflow: hidden;
+/* ページ全体：上下flex */
+.page {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
 }
 
-/* 上：入力エリア（JSで高さを変える） */
+/* 上：JSがheightを変える前提 */
 .group1 {
-	flex: 0 0 400px;
-	max-height: 100%;
-	min-height: 0;
-	overflow: auto;
+	height: 300px; /* 初期値 */
+	min-height: 0; /* 0まで潰せる */
+	overflow: hidden; /* サンプルと同じ。スクロールさせたいなら auto */
 }
 
 .group1 form {
@@ -137,7 +139,8 @@ html, body {
 		<!-- =========================
          リサイザー
          ========================= -->
-		<div class="vertical-resizer"></div>
+		<div class="vertical-resizer" data-target=".group1"
+			data-min-bottom="15"></div>
 
 		<!-- =========================
          グループ2（下ブロック）
@@ -258,39 +261,6 @@ html, body {
 
 	</div>
 
-	<script>
-	const resizer = document.querySelector('.vertical-resizer');
-	const group1 = document.querySelector('.group1');
-	let isDragging = false;
-
-	resizer.addEventListener('mousedown', (e) => {
-	    isDragging = true;
-	    document.body.style.cursor = 'row-resize';
-	    e.preventDefault();
-	});
-
-	document.addEventListener('mouseup', () => {
-	    isDragging = false;
-	    document.body.style.cursor = '';
-	});
-
-	document.addEventListener('mousemove', e => {
-	    if (!isDragging) return;
-
-	    const containerHeight = window.innerHeight;
-	    const resizerHeight = resizer.offsetHeight;
-	    const minGroup2Height = 15;
-
-	    let newHeight = e.clientY;
-
-	    if (newHeight < 0) newHeight = 0;
-
-	    const maxHeight = containerHeight - resizerHeight - minGroup2Height;
-	    if (newHeight > maxHeight) newHeight = maxHeight;
-
-	    group1.style.flexBasis = newHeight + 'px';
-	});
-	</script>
 
 </body>
 </html>
