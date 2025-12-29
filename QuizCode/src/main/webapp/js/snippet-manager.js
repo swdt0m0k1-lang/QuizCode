@@ -2,7 +2,7 @@
 // 定数
 // ===============================
 const MAX_COLUMNS = 6;
-const MIN_COLUMN_WIDTH = 80;
+const MIN_COLUMN_WIDTH = 30;
 
 // ===============================
 // 上下リサイズ（height方式）
@@ -82,48 +82,108 @@ function initVerticalResizer() {
 
 
 // ===============================
-// 左右リサイズ
+// 左右リサイズ（左側のリサイザー位置を動かさない版）
+// - 掴んだresizerより左の列は「その時点のpx幅」に固定
+// - 影響は「掴んだ境界の左右2列」だけ
 // ===============================
 function initColumnResizers(container = document) {
-	container.querySelectorAll('.column-resizer').forEach(resizer => {
+	// documentリスナーは1回だけ
+	if (!initColumnResizers._state) {
+		initColumnResizers._state = {
+			isDragging: false,
+			startX: 0,
+			resizer: null,
+			leftCol: null,
+			rightCol: null,
+			leftStartWidth: 0,
+			fixedBeforeWidth: 0, // 左側（leftColより前）の合計固定幅
+			parentWidth: 0
+		};
+
+		document.addEventListener('mousemove', (e) => {
+			const st = initColumnResizers._state;
+			if (!st.isDragging || !st.resizer || !st.leftCol || !st.rightCol) return;
+
+			const deltaX = e.clientX - st.startX;
+
+			// leftCol の新しい幅（px）
+			let newLeft = st.leftStartWidth + deltaX;
+
+			// 制約：leftCol 最小幅
+			if (newLeft < MIN_COLUMN_WIDTH) newLeft = MIN_COLUMN_WIDTH;
+
+			// 制約：rightCol に最低 MIN_COLUMN_WIDTH を残す
+			// parentWidth から「左側固定分 + newLeft」を引いた残りが rightCol の最大可用
+			const maxLeft = st.parentWidth - st.fixedBeforeWidth - MIN_COLUMN_WIDTH;
+			if (newLeft > maxLeft) newLeft = maxLeft;
+
+			// leftCol を固定幅で反映（右は残りを取らせる）
+			st.leftCol.style.flex = `0 0 ${newLeft}px`;
+			st.rightCol.style.flex = '1 1 0';
+		});
+
+		document.addEventListener('mouseup', () => {
+			const st = initColumnResizers._state;
+			if (!st.isDragging) return;
+
+			st.isDragging = false;
+			st.startX = 0;
+			st.resizer = null;
+			st.leftCol = null;
+			st.rightCol = null;
+			st.leftStartWidth = 0;
+			st.fixedBeforeWidth = 0;
+			st.parentWidth = 0;
+
+			document.body.style.cursor = '';
+			document.body.classList.remove('resizing-active');
+		});
+	}
+
+	// resizerごとの mousedown だけ付ける
+	container.querySelectorAll('.column-resizer').forEach((resizer) => {
 		if (resizer.dataset.init) return;
 		resizer.dataset.init = 'true';
 
-		let isDragging = false;
-		let startX = 0;
-		let leftCol, leftWidth;
+		resizer.addEventListener('mousedown', (e) => {
+			const leftCol = resizer.previousElementSibling;
+			const rightCol = resizer.nextElementSibling;
+			if (!leftCol || !rightCol) return;
 
-		resizer.addEventListener('mousedown', e => {
-			isDragging = true;
-			startX = e.clientX;
-			leftCol = resizer.previousElementSibling;
-			if (!leftCol) return;
-			leftWidth = leftCol.offsetWidth;
+			const parent = resizer.parentElement;
+			if (!parent) return;
+
+			// ★ここがポイント：
+			// resizer より左側の「すべての code-column」を現在幅(px)で固定して、
+			// 左側のリサイザーが動かないようにする
+			let fixedBeforeWidth = 0;
+			const children = Array.from(parent.children);
+			for (const el of children) {
+				if (el === resizer) break;
+				if (el.classList && el.classList.contains('code-column')) {
+					const w = el.getBoundingClientRect().width;
+					el.style.flex = `0 0 ${w}px`; // 固定
+					fixedBeforeWidth += w;
+				}
+			}
+
+			const st = initColumnResizers._state;
+			st.isDragging = true;
+			st.startX = e.clientX;
+			st.resizer = resizer;
+			st.leftCol = leftCol;
+			st.rightCol = rightCol;
+			st.leftStartWidth = leftCol.getBoundingClientRect().width;
+			st.fixedBeforeWidth = fixedBeforeWidth - st.leftStartWidth; // leftCol“より前”の合計
+			st.parentWidth = parent.getBoundingClientRect().width;
 
 			document.body.style.cursor = 'col-resize';
 			document.body.classList.add('resizing-active');
 			e.preventDefault();
 		});
-
-		document.addEventListener('mousemove', e => {
-			if (!isDragging) return;
-			const deltaX = e.clientX - startX;
-			const newWidth = leftWidth + deltaX;
-			const parentWidth = resizer.parentElement.offsetWidth;
-			if (newWidth > MIN_COLUMN_WIDTH && parentWidth - newWidth > MIN_COLUMN_WIDTH) {
-				leftCol.style.flex = `0 0 ${newWidth}px`;
-				const rightCol = resizer.nextElementSibling;
-				if (rightCol) rightCol.style.flex = '1 1 0';
-			}
-		});
-
-		document.addEventListener('mouseup', () => {
-			isDragging = false;
-			document.body.style.cursor = '';
-			document.body.classList.remove('resizing-active');
-		});
 	});
 }
+
 
 // ===============================
 // 均等幅に再配置
