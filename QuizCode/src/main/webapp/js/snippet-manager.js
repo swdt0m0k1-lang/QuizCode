@@ -295,21 +295,70 @@ function initSnippetGroups() {
 	showGroup(index);
 }
 
+// ===============================
+// スニペット削除 / 復元（DB反映）
+// ※ Servletはパラメータ名 "snippetId" を要求
+// ===============================
+async function deleteSnippet(column) {
+	const contextPath = document.body.dataset.contextPath || "";
+	const snippetId = column?.dataset?.snippetId;
+	if (!snippetId) throw new Error("deleteSnippet: snippetId not found");
+
+	const res = await fetch(`${contextPath}/SnippetDeleteServlet`, {
+		method: "POST",
+		headers: { "Content-Type": "application/x-www-form-urlencoded" },
+		body: "snippetId=" + encodeURIComponent(snippetId)
+	});
+
+	// DeleteServletは 204 を返す設計
+	if (!res.ok) throw new Error("SnippetDeleteServlet failed: " + res.status);
+
+	location.reload();
+}
+
+async function restoreSnippet(column) {
+	const contextPath = document.body.dataset.contextPath || "";
+	const snippetId = column?.dataset?.snippetId;
+	if (!snippetId) throw new Error("restoreSnippet: snippetId not found");
+
+	const res = await fetch(`${contextPath}/SnippetRestoreServlet`, {
+		method: "POST",
+		headers: { "Content-Type": "application/x-www-form-urlencoded" },
+		body: "snippetId=" + encodeURIComponent(snippetId)
+	});
+
+	// RestoreServletは 200 を返す設計
+	if (!res.ok) throw new Error("SnippetRestoreServlet failed: " + res.status);
+
+	location.reload();
+}
 
 // ===============================
 // クリックイベント（削除/復元）
 // ===============================
-document.addEventListener('click', e => {
-	const column = e.target.closest('.code-column');
-	if (e.target.classList.contains('btn-delete-snippet')) {
-		deleteSnippet(column).catch(console.error);
+
+
+document.addEventListener('click', (e) => {
+	const deleteBtn = e.target.closest('.btn-delete-snippet');
+	const restoreBtn = e.target.closest('.btn-restore-snippet');
+
+	// 削除
+	if (deleteBtn) {
+		const column = deleteBtn.closest('.code-column');
+		if (!column) return;
+		Promise.resolve(deleteSnippet(column)).catch(console.error);
 		return;
 	}
-	if (e.target.classList.contains('btn-restore-snippet')) {
-		restoreSnippet(column).catch(console.error);
+
+	// 復元
+	if (restoreBtn) {
+		const column = restoreBtn.closest('.code-column');
+		if (!column) return;
+		Promise.resolve(restoreSnippet(column)).catch(console.error);
 		return;
 	}
 });
+
 
 
 // ===============================

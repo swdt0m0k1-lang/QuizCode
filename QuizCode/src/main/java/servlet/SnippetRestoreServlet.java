@@ -13,22 +13,27 @@ import dao.CodeSnippetDAO;
 @WebServlet("/SnippetRestoreServlet")
 public class SnippetRestoreServlet extends HttpServlet {
 
-    @Override
-    protected void doPost(HttpServletRequest request, HttpServletResponse response)
-            throws ServletException, IOException {
+	@Override
+	protected void doPost(HttpServletRequest request, HttpServletResponse response)
+			throws ServletException, IOException {
 
-        String idStr = request.getParameter("snippetId");
+		String idStr = request.getParameter("snippetId");
 
-        if (idStr == null || idStr.isBlank()) {
-            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            return;
-        }
+		if (idStr == null || idStr.isBlank()) {
+			response.sendError(HttpServletResponse.SC_BAD_REQUEST, "snippetId required");
+			return;
+		}
 
-        int snippetId = Integer.parseInt(idStr);
+		try {
+			int snippetId = Integer.parseInt(idStr);
 
-        CodeSnippetDAO dao = new CodeSnippetDAO();
-        dao.restore(snippetId); // ★ 新メソッド
+			CodeSnippetDAO dao = new CodeSnippetDAO();
+			dao.restore(snippetId);
 
-        response.setStatus(HttpServletResponse.SC_OK);
-    }
+			response.setStatus(HttpServletResponse.SC_OK);
+
+		} catch (NumberFormatException e) {
+			response.sendError(HttpServletResponse.SC_BAD_REQUEST, "invalid snippetId");
+		}
+	}
 }
