@@ -132,17 +132,46 @@ public class CodeSnippetDAO {
 			throw new RuntimeException(e);
 		}
 	}
-	
+
 	//コードグループの一括削除 (論理)
 	public int logicalDeleteByGroupId(int groupId) throws SQLException {
-	    String sql = "UPDATE CODE_SNIPPETS SET DELETED = TRUE WHERE GROUP_ID = ?";
-	    try (Connection conn = DbUtil.getConnection();
-	         PreparedStatement ps = conn.prepareStatement(sql)) {
-	        ps.setInt(1, groupId);
-	        return ps.executeUpdate(); // 更新件数を返す
-	    }
+		String sql = """
+					UPDATE CODE_SNIPPETS
+					   SET DELETED = TRUE,
+					       UPDATED_AT = CURRENT_TIMESTAMP
+					 WHERE GROUP_ID = ?
+					   AND DELETED = FALSE
+				""";
+		try (Connection conn = DbUtil.getConnection();
+				PreparedStatement ps = conn.prepareStatement(sql)) {
+			ps.setInt(1, groupId);
+			return ps.executeUpdate();
+		}
 	}
-	
+
+	// スニペットの編集（削除済みは更新しない + UPDATED_AT更新）
+	public int updateSnippet(int id, String title, String code) {
+		String sql = """
+					UPDATE CODE_SNIPPETS
+					   SET TITLE = ?,
+					       CODE = ?,
+					       UPDATED_AT = CURRENT_TIMESTAMP
+					 WHERE ID = ?
+					   AND DELETED = FALSE
+				""";
+
+		try (Connection conn = DbUtil.getConnection();
+				PreparedStatement ps = conn.prepareStatement(sql)) {
+
+			ps.setString(1, title);
+			ps.setString(2, code);
+			ps.setInt(3, id);
+
+			return ps.executeUpdate(); // 0なら「対象なし or 削除済」
+		} catch (SQLException e) {
+			throw new RuntimeException(e);
+		}
+	}
 
 	/* =========================
 	 * 共通マッピング

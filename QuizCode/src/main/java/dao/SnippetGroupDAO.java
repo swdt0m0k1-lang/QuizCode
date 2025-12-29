@@ -100,6 +100,21 @@ public class SnippetGroupDAO {
 		return list;
 	}
 
+	// グループ名更新（削除済は更新しない）
+	public int updateTitle(int groupId, String title) throws SQLException {
+		String sql = "UPDATE SNIPPET_GROUPS "
+				+ "SET TITLE = ?  "
+				+ "WHERE ID = ? AND DELETED = FALSE";
+
+		try (Connection conn = DbUtil.getConnection();
+				PreparedStatement ps = conn.prepareStatement(sql)) {
+
+			ps.setString(1, title);
+			ps.setInt(2, groupId);
+			return ps.executeUpdate();
+		}
+	}
+
 	/** 共通マッピング */
 	private SnippetGroup mapRow(ResultSet rs) throws SQLException {
 		return new SnippetGroup(

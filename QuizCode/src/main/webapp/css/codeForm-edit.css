@@ -1,0 +1,88 @@
+/* ==================================================
+   codeForm-edit.css（codeFormページ専用）
+================================================== */
+
+body.code-form-page.is-editing #btn-plus,
+body.code-form-page.is-editing #btn-minus,
+body.code-form-page.is-editing #btn-normalize-columns {
+	pointer-events: none;
+	opacity: 0.6;
+	filter: grayscale(1);
+	cursor: not-allowed;
+	background: #d9d9d9 !important;
+	border-color: #bdbdbd !important;
+	color: #666 !important;
+}
+
+body.code-form-page.is-editing #btn-submit {
+	font-weight: 700;
+}
+
+body.code-form-page.is-editing .group2 button {
+	pointer-events: none;
+	opacity: 0.55;
+	filter: grayscale(1);
+	cursor: not-allowed;
+}
+
+body.code-form-page .submit-area {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+}
+
+/* ===== 右：通常/プレビュー切替（displayはここだけで管理） ===== */
+body.code-form-page .right-normal {
+	display: flex;
+	flex-direction: column;
+}
+
+body.code-form-page .right-preview {
+	display: none;
+}
+
+body.code-form-page.is-editing .right-normal {
+	display: none;
+}
+
+body.code-form-page.is-editing .right-preview {
+	display: flex;
+	flex-direction: column;
+}
+
+/* ===== 高さ崩れ対策（displayは触らない：flex/min-heightだけ補助） ===== */
+body.code-form-page .right-column {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+}
+
+body.code-form-page .right-normal,
+body.code-form-page .right-preview {
+	flex: 1 1 auto;
+	min-height: 0;
+}
+
+body.code-form-page .right-column textarea {
+	flex: 1 1 auto;
+	min-height: 0;
+}
+
+/* リサイザーは常に最前面に */
+body.code-form-page .column-resizer {
+	position: relative;
+	z-index: 50;
+}
+
+/* 右プレビューがリサイザーの上に被らないように */
+body.code-form-page .right-preview,
+body.code-form-page .right-preview textarea,
+body.code-form-page .right-preview input {
+	position: relative;
+	z-index: 1;
+}
+
+/* （保険）右プレビューがリサイザー境界まで食い込まないように */
+body.code-form-page .right-column {
+	overflow: hidden;
+}

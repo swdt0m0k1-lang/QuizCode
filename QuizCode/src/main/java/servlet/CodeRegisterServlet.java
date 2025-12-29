@@ -56,6 +56,6 @@ public class CodeRegisterServlet extends HttpServlet {
 		}
 
 		// 登録完了後は一覧表示ページにリダイレクト
-		response.sendRedirect("code");
+		response.sendRedirect("codeForm");
 	}
 }

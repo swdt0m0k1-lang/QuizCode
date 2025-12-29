@@ -391,3 +391,11 @@ body.resizing-active {
 .code-column:not(.deleted) code {
 	color: #000 !important;
 }
+
+/* textarea が flex 親の高さを正しく使うため */
+.code-column,
+.right-column,
+.right-normal,
+.right-preview {
+	min-height: 0;
+}
