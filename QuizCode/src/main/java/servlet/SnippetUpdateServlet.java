@@ -65,7 +65,7 @@ public class SnippetUpdateServlet extends HttpServlet {
 			throw new ServletException(e);
 		}
 
-		// ★ここが404の原因だった：/codeForm に戻す
+		
 		response.sendRedirect(request.getContextPath() + "/codeForm");
 	}
 }

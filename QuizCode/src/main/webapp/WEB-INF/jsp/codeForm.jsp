@@ -14,10 +14,17 @@
 <!-- 統合CSS -->
 <link rel="stylesheet"
 	href="${pageContext.request.contextPath}/css/layout-all.css">
+<!-- codeForm 編集モード用（新規） -->
+<link rel="stylesheet"
+	href="${pageContext.request.contextPath}/css/codeForm-edit.css">
 
 <!-- JS -->
 <script defer
 	src="${pageContext.request.contextPath}/js/snippet-manager.js"></script>
+<!-- codeForm 編集モード用（新規） -->
+<script defer
+	src="${pageContext.request.contextPath}/js/codeForm-edit.js"></script>
+
 
 <style>
 /* ==================================================
@@ -31,10 +38,17 @@
 	flex-direction: column;
 	height: 100vh;
 }
+/* タイトル行を安定させる */
+.group2 .code-column h4 {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+}
 
 /* 上：JSがheightを変える前提 */
 .group1 {
-	height: 300px; /* 初期値 */
+	height: 350px; /* 初期値 */
 	min-height: 0; /* 0まで潰せる */
 	overflow: hidden; /* サンプルと同じ。スクロールさせたいなら auto */
 }
@@ -52,7 +66,10 @@
 	min-height: 15px; /* 下が消えない保険 */
 	overflow: auto;
 }
-
+/* ハンドルは幅固定でズレにくくする */
+.group2 .drag-handle {
+	flex: 0 0 auto;
+}
 /* ピッカー行（直書きstyleをクラス化） */
 .picker-container--row {
 	display: flex;
@@ -69,6 +86,17 @@
 	gap: 4px;
 	min-width: 180px;
 }
+/* group2 の code-columns は横並びで並べ替えが見えるようにする */
+.group2 .code-columns {
+	display: flex;
+	flex-wrap: nowrap;
+	gap: 0; /* resizerがあるならgapは0推奨 */
+}
+
+/* group2 の code-column は横方向に縮められる必要がある */
+.group2 .code-column {
+	min-width: 0;
+}
 
 /* 中央下に固定するボタン群（この画面固有） */
 .group2-buttons {
@@ -80,45 +108,97 @@
 	flex-direction: column;
 	gap: 6px;
 }
+
+/* 並び替えハンドル（リサイザーと衝突させない：ここからのみドラッグ開始） */
+.drag-handle {
+	display: inline-block;
+	margin-right: 8px;
+	padding: 2px 6px;
+	border: 1px solid #ccc;
+	border-radius: 6px;
+	cursor: grab;
+	user-select: none;
+	background: #f4f4f4;
+	touch-action: none;
+	position: relative;
+	z-index: 1000;
+	pointer-events: auto;
+}
+
+.code-column.dragging {
+	opacity: 0.55;
+}
+
+body.resizing-active .drag-handle {
+	cursor: grabbing;
+}
 </style>
 </head>
 
-<body data-context-path="${pageContext.request.contextPath}">
+<body class="code-form-page"
+	data-context-path="${pageContext.request.contextPath}">
 	<div class="page">
 
 		<!-- =========================
          グループ1（フォーム＋登録ボタン）
          ========================= -->
 		<div class="group1">
-			<form action="CodeFormRegisterServlet" method="post">
+			<form id="snippet-form" action="CodeFormRegisterServlet"
+				method="post">
+
+				<!-- ★編集状態（更新対象） -->
+				<input type="hidden" id="editMode" name="editMode" value="0">
+				<input type="hidden" id="editSnippetId" name="editSnippetId"
+					value=""> <input type="hidden" id="editGroupId"
+					name="editGroupId" value="">
 
 				<!-- グループ名 -->
 				<div class="group-title-area">
-					<input type="text" name="groupTitle" placeholder="グループ名を入力"
-						required>
+					<input type="text" id="edit-group-title" name="groupTitle"
+						placeholder="グループ名を入力" required>
 				</div>
 
 				<!-- コード入力エリア -->
 				<div class="code-area" id="resizable-code-area">
 					<div class="code-columns" id="input-columns">
+
+						<!-- ★左：編集 -->
 						<div class="code-column">
-							<input type="text" name="title" placeholder="タイトル">
-							<textarea name="code"></textarea>
+							<input type="text" id="edit-title" name="title"
+								placeholder="タイトル">
+							<textarea id="edit-code" name="code"></textarea>
 						</div>
+
 						<div class="column-resizer"></div>
-						<div class="code-column">
-							<input type="text" name="title" placeholder="タイトル">
-							<textarea name="code"></textarea>
+
+						<!-- ★右カラム：通常は登録用 / 編集時は編集前プレビューに切替 -->
+						<div class="code-column right-column">
+
+							<!-- 通常（登録用の2本目） -->
+							<div class="right-normal">
+								<input type="text" id="title2" name="title" placeholder="タイトル">
+								<textarea id="code2" name="code"></textarea>
+							</div>
+
+							<!-- 編集モード（編集前プレビュー） -->
+							<div class="right-preview">
+								<input type="text" id="preview-title" placeholder="編集前タイトル"
+									readonly>
+								<textarea id="preview-code" placeholder="編集前コード" readonly></textarea>
+							</div>
+
 						</div>
+
+
 					</div>
 				</div>
 
 				<!-- コード操作ボタン -->
 				<div class="editor-actions code-controls">
-					<button type="button" class="code-btn minus">
+					<button type="button" class="code-btn minus" id="btn-minus">
 						<span>―</span> コードを削除
 					</button>
-					<button type="button" class="code-btn plus">
+					<button type="button" class="code-btn plus" id="btn-plus">
 						<span>＋</span> コードを追加
 					</button>
 				</div>
@@ -128,12 +208,14 @@
 						id="btn-normalize-columns">均等幅に揃える</button>
 				</div>
 
-				<!-- 登録ボタン -->
+				<!-- ★登録ボタン（編集モードで切替） -->
 				<div class="editor-actions submit-area">
-					<button type="submit">登録</button>
+					<button type="submit" id="btn-submit">登録</button>
+					<button type="button" id="btn-cancel-edit" hidden="hidden">キャンセル</button>
 				</div>
 
 			</form>
+
 		</div>
 
 		<!-- =========================
@@ -206,7 +288,9 @@
 						<div class="code-column<%=s.isDeleted() ? " deleted" : ""%>"
 							data-snippet-id="<%=s.getId()%>"
 							data-group-id="<%=group.getId()%>">
+
 							<h4>
+								<span class="drag-handle" title="左右にドラッグして並び替え">≡</span>
 								<%=HtmlEscapeUtil.escapeAndNormalize(s.getTitle())%>
 								<%
 								if (s.isDeleted()) {

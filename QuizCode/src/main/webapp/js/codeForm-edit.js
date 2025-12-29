@@ -37,7 +37,7 @@
 		const groupTitle = getTextExcluding(groupTitleEl, "span.deleted");
 
 		const h4 = col.querySelector("h4");
-		const title = getTextExcluding(h4, "span.deleted");
+		const title = getTextExcluding(h4, ".drag-handle, span.deleted");
 
 		const code = col.querySelector("pre.code-box code")?.textContent ?? "";
 

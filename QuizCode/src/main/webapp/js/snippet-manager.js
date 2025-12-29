@@ -6,16 +6,11 @@ const MIN_COLUMN_WIDTH = 30;
 
 // ===============================
 // 上下リサイズ（height方式）
-// resizer: .vertical-resizer
-// top: data-target で指定（例 ".group1" / ".code-area"）
 // ===============================
 function initVerticalResizer() {
 	const resizer = document.querySelector('.vertical-resizer');
 	if (!resizer || resizer.dataset.init) return;
 	resizer.dataset.init = 'true';
-
-	const page = document.querySelector('.page');
-	if (!page) return;
 
 	const selector =
 		resizer.dataset.target ||
@@ -30,17 +25,13 @@ function initVerticalResizer() {
 	let isDragging = false;
 	let startY = 0;
 	let startHeight = 0;
-
-	// ★元のflexを退避（あとで戻せるように）
 	const originalFlex = top.style.flex;
 
 	resizer.addEventListener('mousedown', (e) => {
 		isDragging = true;
-
 		startY = e.clientY;
 		startHeight = top.getBoundingClientRect().height;
 
-		// ★flex:1 が効いてズレるのを防ぐ
 		top.style.flex = '0 0 auto';
 
 		resizer.classList.add('is-dragging');
@@ -53,7 +44,6 @@ function initVerticalResizer() {
 		if (!isDragging) return;
 		isDragging = false;
 
-		// ★必要なら戻す（戻したくないならこの2行は消してOK）
 		top.style.flex = originalFlex;
 
 		resizer.classList.remove('is-dragging');
@@ -69,8 +59,6 @@ function initVerticalResizer() {
 
 		const resizerH = resizer.offsetHeight;
 		const minBottom = parseInt(resizer.dataset.minBottom || '50', 10);
-
-		// ★上限は viewport 基準の方がブレない（pageが伸びる可能性を排除）
 		const maxHeight = window.innerHeight - resizerH - minBottom;
 
 		if (newHeight < 0) newHeight = 0;
@@ -83,11 +71,8 @@ function initVerticalResizer() {
 
 // ===============================
 // 左右リサイズ（左側のリサイザー位置を動かさない版）
-// - 掴んだresizerより左の列は「その時点のpx幅」に固定
-// - 影響は「掴んだ境界の左右2列」だけ
 // ===============================
 function initColumnResizers(container = document) {
-	// documentリスナーは1回だけ
 	if (!initColumnResizers._state) {
 		initColumnResizers._state = {
 			isDragging: false,
@@ -96,7 +81,7 @@ function initColumnResizers(container = document) {
 			leftCol: null,
 			rightCol: null,
 			leftStartWidth: 0,
-			fixedBeforeWidth: 0, // 左側（leftColより前）の合計固定幅
+			fixedBeforeWidth: 0,
 			parentWidth: 0
 		};
 
@@ -105,19 +90,13 @@ function initColumnResizers(container = document) {
 			if (!st.isDragging || !st.resizer || !st.leftCol || !st.rightCol) return;
 
 			const deltaX = e.clientX - st.startX;
-
-			// leftCol の新しい幅（px）
 			let newLeft = st.leftStartWidth + deltaX;
 
-			// 制約：leftCol 最小幅
 			if (newLeft < MIN_COLUMN_WIDTH) newLeft = MIN_COLUMN_WIDTH;
 
-			// 制約：rightCol に最低 MIN_COLUMN_WIDTH を残す
-			// parentWidth から「左側固定分 + newLeft」を引いた残りが rightCol の最大可用
 			const maxLeft = st.parentWidth - st.fixedBeforeWidth - MIN_COLUMN_WIDTH;
 			if (newLeft > maxLeft) newLeft = maxLeft;
 
-			// leftCol を固定幅で反映（右は残りを取らせる）
 			st.leftCol.style.flex = `0 0 ${newLeft}px`;
 			st.rightCol.style.flex = '1 1 0';
 		});
@@ -140,7 +119,6 @@ function initColumnResizers(container = document) {
 		});
 	}
 
-	// resizerごとの mousedown だけ付ける
 	container.querySelectorAll('.column-resizer').forEach((resizer) => {
 		if (resizer.dataset.init) return;
 		resizer.dataset.init = 'true';
@@ -153,16 +131,13 @@ function initColumnResizers(container = document) {
 			const parent = resizer.parentElement;
 			if (!parent) return;
 
-			// ★ここがポイント：
-			// resizer より左側の「すべての code-column」を現在幅(px)で固定して、
-			// 左側のリサイザーが動かないようにする
 			let fixedBeforeWidth = 0;
 			const children = Array.from(parent.children);
 			for (const el of children) {
 				if (el === resizer) break;
 				if (el.classList && el.classList.contains('code-column')) {
 					const w = el.getBoundingClientRect().width;
-					el.style.flex = `0 0 ${w}px`; // 固定
+					el.style.flex = `0 0 ${w}px`;
 					fixedBeforeWidth += w;
 				}
 			}
@@ -174,7 +149,7 @@ function initColumnResizers(container = document) {
 			st.leftCol = leftCol;
 			st.rightCol = rightCol;
 			st.leftStartWidth = leftCol.getBoundingClientRect().width;
-			st.fixedBeforeWidth = fixedBeforeWidth - st.leftStartWidth; // leftCol“より前”の合計
+			st.fixedBeforeWidth = fixedBeforeWidth - st.leftStartWidth;
 			st.parentWidth = parent.getBoundingClientRect().width;
 
 			document.body.style.cursor = 'col-resize';
@@ -189,7 +164,7 @@ function initColumnResizers(container = document) {
 // 均等幅に再配置
 // ===============================
 function normalizeColumnWidths(container) {
-	const cols = container.querySelectorAll('.code-column');
+	const cols = container.querySelectorAll(':scope > .code-column');
 	if (!cols.length) return;
 	cols.forEach(col => {
 		col.style.flex = '1 1 0';
@@ -197,8 +172,9 @@ function normalizeColumnWidths(container) {
 	});
 }
 
+
 // ===============================
-// ブロック追加
+// ブロック追加 / 削除
 // ===============================
 function addCodeBlock() {
 	const container = document.getElementById('input-columns');
@@ -214,9 +190,9 @@ function addCodeBlock() {
 	const col = document.createElement('div');
 	col.className = 'code-column';
 	col.innerHTML = `
-		<input type="text" name="title" placeholder="タイトル">
-		<textarea name="code"></textarea>
-	`;
+    <input type="text" name="title" placeholder="タイトル">
+    <textarea name="code"></textarea>
+  `;
 	container.appendChild(col);
 
 	normalizeColumnWidths(container);
@@ -224,9 +200,6 @@ function addCodeBlock() {
 	updateButtonStates();
 }
 
-// ===============================
-// ブロック削除
-// ===============================
 function removeCodeBlock() {
 	const container = document.getElementById('input-columns');
 	if (!container) return;
@@ -245,9 +218,6 @@ function removeCodeBlock() {
 	updateButtonStates();
 }
 
-// ===============================
-// ボタン状態更新
-// ===============================
 function updateButtonStates() {
 	const cols = document.querySelectorAll('#input-columns .code-column');
 	const addBtn = document.querySelector('.code-btn.plus');
@@ -263,9 +233,6 @@ function updateButtonStates() {
 	}
 }
 
-// ===============================
-// メイン入力エリアの均等化ボタン
-// ===============================
 function initNormalizeButton() {
 	const btn = document.getElementById('btn-normalize-columns');
 	if (!btn || btn.dataset.init) return;
@@ -279,11 +246,11 @@ function initNormalizeButton() {
 
 
 // ===============================
-// スニペット管理（ホイール＋表示制御＋個別均等化）
+// グループ表示（既存）
 // ===============================
 function initSnippetGroups() {
-	if (initSnippetGroups._inited) return; // ★追加
-	initSnippetGroups._inited = true;      // ★追加
+	if (initSnippetGroups._inited) return;
+	initSnippetGroups._inited = true;
 
 	const groups = Array.from(document.querySelectorAll('.snippet-group'));
 	if (!groups.length) return;
@@ -301,10 +268,7 @@ function initSnippetGroups() {
 		initColumnResizers(groups[i]);
 
 		const btn = groups[i].querySelector('.btn-normalize-columns');
-		if (btn) {
-			// ★上書きにして多重登録を防ぐ（showGroupが何回呼ばれても1つだけ）
-			btn.onclick = () => normalizeColumnWidths(groups[i]);
-		}
+		if (btn) btn.onclick = () => normalizeColumnWidths(groups[i]);
 	}
 
 	function updateDisplay() {
@@ -331,179 +295,193 @@ function initSnippetGroups() {
 	showGroup(index);
 }
 
-// ===============================
-// 個別スニペット削除（論理削除）
-// ===============================
-async function deleteSnippet(column) {
-	if (!column) return;
-	const snippetId = column.dataset.snippetId;
-	if (!snippetId || column.classList.contains('deleted')) return;
-	if (!confirm('このスニペットを削除しますか？')) return;
 
-	const contextPath = document.body.dataset.contextPath || '';
-	const res = await fetch(`${contextPath}/SnippetDeleteServlet`, {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-		body: 'snippetId=' + encodeURIComponent(snippetId)
-	});
-	if (!res.ok) throw new Error(`削除失敗 status=${res.status}`);
-
-	column.classList.add('deleted');
-	const actions = column.querySelector('.snippet-actions');
-	if (actions) actions.innerHTML = `<button type="button" class="btn-restore-snippet">復元</button>`;
-	const title = column.querySelector('h4');
-	if (title && !title.querySelector('.deleted')) {
-		const span = document.createElement('span');
-		span.className = 'deleted';
-		span.textContent = ' (削除済)';
-		title.appendChild(span);
+// ===============================
+// クリックイベント（削除/復元）
+// ===============================
+document.addEventListener('click', e => {
+	const column = e.target.closest('.code-column');
+	if (e.target.classList.contains('btn-delete-snippet')) {
+		deleteSnippet(column).catch(console.error);
+		return;
 	}
-}
-
-// ===============================
-// 選択中グループを削除（修正版：二重バインド防止付き）
-// ===============================
-document.addEventListener('DOMContentLoaded', () => {
-	const deleteGroupBtn = document.querySelector('.btn-delete-group');
-	const groupPicker = document.getElementById('group-picker');
-	const selectedGroupDisplay = document.getElementById('selected-group');
-
-	// ★追加：二重バインド防止
-	if (!deleteGroupBtn || deleteGroupBtn.dataset.init) return;
-	deleteGroupBtn.dataset.init = 'true';
-
-	deleteGroupBtn.addEventListener('click', async () => {
-		let groupId;
-
-		// ① 入力値がある場合は優先
-		if (groupPicker?.value.trim() !== '') {
-			groupId = parseInt(groupPicker.value, 10);
-		}
-
-		// ② 入力値がない場合は「選択中: ○」から抽出
-		if (!groupId || isNaN(groupId)) {
-			const match = selectedGroupDisplay.textContent.match(/選択中:\s*(\d+)/);
-			if (match) groupId = parseInt(match[1], 10);
-		}
-
-		if (!groupId || isNaN(groupId)) {
-			alert('削除するグループIDが選択されていません');
-			return;
-		}
-
-		if (!confirm(`グループID ${groupId} のスニペットをすべて削除しますか？`)) return;
-
-		const contextPath = document.body.dataset.contextPath || '';
-		try {
-			const res = await fetch(`${contextPath}/SnippetGroupDeleteServlet`, {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-				body: 'groupId=' + encodeURIComponent(groupId)
-			});
-
-			if (!res.ok) throw new Error(`削除失敗 status=${res.status}`);
-
-			// UI 側も論理削除
-			const columns = document.querySelectorAll(`.code-column[data-group-id='${groupId}']`);
-			columns.forEach(col => {
-				if (!col.classList.contains('deleted')) {
-					col.classList.add('deleted');
-
-					const actions = col.querySelector('.snippet-actions');
-					if (actions) {
-						actions.innerHTML = `<button type="button" class="btn-restore-snippet">復元</button>`;
-					}
-
-					const title = col.querySelector('h4');
-					if (title && !title.querySelector('.deleted')) {
-						const span = document.createElement('span');
-						span.className = 'deleted';
-						span.textContent = ' (削除済)';
-						title.appendChild(span);
-					}
-				}
-			});
-
-			alert(`グループID ${groupId} のスニペットをすべて削除しました`);
-		} catch (err) {
-			alert(err.message);
-			console.error(err);
-		}
-	});
+	if (e.target.classList.contains('btn-restore-snippet')) {
+		restoreSnippet(column).catch(console.error);
+		return;
+	}
 });
 
 
-
 // ===============================
-// 個別スニペット復元
+// スニペット並び替え（group2）【修正版】
+// - Pointer Events で「掴み」を安定
+// - ドラッグ中は resizer を外す（並び替え対象を code-column のみに）
+// - ドロップ時：UI復元 → 保存（保存失敗でもUIは維持）
+// - 見た目が動かない場合の保険：code-columns を横並び化
 // ===============================
-async function restoreSnippet(column) {
-	if (!column) return;
-	const snippetId = column.dataset.snippetId;
-	if (!snippetId) return;
-	if (!confirm('このスニペットを復元しますか？')) return;
+function initSnippetReorder() {
+	if (initSnippetReorder._inited) return;
+	initSnippetReorder._inited = true;
 
-	const contextPath = document.body.dataset.contextPath || '';
-	const res = await fetch(`${contextPath}/SnippetRestoreServlet`, {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-		body: 'snippetId=' + encodeURIComponent(snippetId)
+	let draggingCol = null;
+	let parentCols = null;
+
+	// ★保険：group2 の .code-columns が横並びでないと「入れ替えても見えない」
+	// CSSで管理できるなら不要。効いてない場合のみJSで補強。
+	document.querySelectorAll(".group2 .code-columns").forEach(cols => {
+		const cs = window.getComputedStyle(cols);
+		if (cs.display !== "flex") cols.style.display = "flex";
+		if (cs.flexWrap === "wrap") cols.style.flexWrap = "nowrap"; // 横1列想定
 	});
-	if (!res.ok) throw new Error('復元に失敗しました');
 
-	column.classList.remove('deleted');
-	column.querySelector('.deleted')?.remove();
-	const actions = column.querySelector('.snippet-actions');
-	actions.innerHTML = `
-        <button type="button" class="btn-edit-snippet">編集</button>
-        <button type="button" class="btn-delete-snippet">削除</button>
-    `;
+	function detachResizers(colsContainer) {
+		colsContainer.querySelectorAll(":scope > .column-resizer").forEach(r => r.remove());
+	}
+
+	function getTargetColumnFromPoint(x, y) {
+		// handleの上でも拾えるように
+		const el = document.elementFromPoint(x, y);
+		return el?.closest(".group2 .code-columns .code-column") || null;
+	}
+
+	function onPointerMove(e) {
+		if (!draggingCol || !parentCols) return;
+
+		const targetCol = getTargetColumnFromPoint(e.clientX, e.clientY);
+		if (!targetCol) return;
+		if (targetCol === draggingCol) return;
+		if (targetCol.parentElement !== parentCols) return;
+
+		const rect = targetCol.getBoundingClientRect();
+		const before = e.clientX < rect.left + rect.width / 2;
+
+		if (before) {
+			parentCols.insertBefore(draggingCol, targetCol);
+		} else {
+			parentCols.insertBefore(draggingCol, targetCol.nextElementSibling);
+		}
+	}
+
+	function cleanupPointer() {
+		document.removeEventListener("pointermove", onPointerMove, { capture: true });
+		document.removeEventListener("pointerup", onPointerUp, { capture: true });
+		document.removeEventListener("pointercancel", onPointerUp, { capture: true });
+	}
+
+	async function onPointerUp() {
+		if (!draggingCol || !parentCols) return;
+
+		draggingCol.classList.remove("dragging");
+
+		// UI復元（ここで落ちないのが最重要）
+		rebuildResizers(parentCols);
+		initColumnResizers(parentCols);
+
+		// 保存は失敗してもUI維持（awaitしないと離す体感が軽い）
+		const ids = Array.from(parentCols.querySelectorAll(":scope > .code-column"))
+			.map(c => c.dataset.snippetId)
+			.filter(Boolean);
+
+		const groupId = parentCols.querySelector(":scope > .code-column")?.dataset.groupId;
+
+		if (groupId && ids.length) {
+			saveSnippetOrder(groupId, ids).catch(err => {
+				console.error(err);
+				alert("並び順の保存に失敗しました（表示上の並びは変わっています）");
+			});
+		}
+
+		draggingCol = null;
+		parentCols = null;
+
+		cleanupPointer();
+	}
+
+	// drag開始：ハンドル限定（Pointer Events）
+	document.addEventListener("pointerdown", (e) => {
+		const handle = e.target.closest(".drag-handle");
+		if (!handle) return;
+
+		// 編集モード中は並び替え禁止
+		if (document.body.classList.contains("is-editing")) return;
+
+		const col = handle.closest(".group2 .code-column");
+		const cols = col?.closest(".group2 .code-columns");
+		if (!col || !cols) return;
+
+		draggingCol = col;
+		parentCols = cols;
+
+		detachResizers(parentCols);
+		draggingCol.classList.add("dragging");
+
+		// ★掴み続ける（途中で外れない）
+		try { handle.setPointerCapture(e.pointerId); } catch (_) { }
+
+		document.addEventListener("pointermove", onPointerMove, { capture: true });
+		document.addEventListener("pointerup", onPointerUp, { capture: true });
+		document.addEventListener("pointercancel", onPointerUp, { capture: true });
+
+		e.preventDefault();
+	}, { passive: false });
 }
 
-// ===============================
-// 論理削除スニペット表示/非表示切替
-// ===============================
 function initDeletedToggle() {
 	const toggleDeletedBtn = document.getElementById('toggle-deleted-btn');
 	if (!toggleDeletedBtn || toggleDeletedBtn.dataset.init) return;
 	toggleDeletedBtn.dataset.init = 'true';
 
-	let showDeleted = true; // 初期は表示状態
+	let showDeleted = true;
 
-	// 初期表示状態を反映
-	document.querySelectorAll('.code-column.deleted').forEach(col => {
-		col.style.display = showDeleted ? 'flex' : 'none';
-	});
-	toggleDeletedBtn.textContent = showDeleted ? '削除済スニペットを隠す' : '削除済スニペットを表示';
-
-	toggleDeletedBtn.addEventListener('click', () => {
-		showDeleted = !showDeleted;
+	const apply = () => {
 		document.querySelectorAll('.code-column.deleted').forEach(col => {
 			col.style.display = showDeleted ? 'flex' : 'none';
 		});
-		// ボタンラベルも切り替え
 		toggleDeletedBtn.textContent = showDeleted ? '削除済スニペットを隠す' : '削除済スニペットを表示';
+	};
+
+	apply();
+
+	toggleDeletedBtn.addEventListener('click', () => {
+		showDeleted = !showDeleted;
+		apply();
 	});
 }
 
 
 // ===============================
-// クリックイベント集約
+// resizer を「列の間に必ず1本」になるように再生成
 // ===============================
-document.addEventListener('click', e => {
-	const column = e.target.closest('.code-column');
+function rebuildResizers(colsContainer) {
+	if (!colsContainer) return;
 
-	if (e.target.classList.contains('btn-delete-snippet')) {
-		deleteSnippet(column).catch(console.error);
-		return;
+	colsContainer.querySelectorAll(":scope > .column-resizer").forEach(r => r.remove());
+
+	const cols = Array.from(colsContainer.querySelectorAll(":scope > .code-column"));
+	for (let i = 0; i < cols.length - 1; i++) {
+		const resizer = document.createElement("div");
+		resizer.className = "column-resizer";
+		colsContainer.insertBefore(resizer, cols[i + 1]);
 	}
 
-	if (e.target.classList.contains('btn-restore-snippet')) {
-		restoreSnippet(column).catch(console.error);
-		return;
-	}
+	// 幅が変になりやすいので一旦均等化（不要なら消してOK）
+	normalizeColumnWidths(colsContainer);
+}
 
-});
+// ===============================
+// DB保存
+// ===============================
+async function saveSnippetOrder(groupId, ids) {
+	const contextPath = document.body.dataset.contextPath || "";
+	const res = await fetch(`${contextPath}/SnippetReorderServlet`, {
+		method: "POST",
+		headers: { "Content-Type": "application/x-www-form-urlencoded" },
+		body: "groupId=" + encodeURIComponent(groupId)
+			+ "&order=" + encodeURIComponent(ids.join(","))
+	});
+	if (!res.ok) throw new Error("saveSnippetOrder failed: " + res.status);
+}
+
 
 // ===============================
 // 初期化
@@ -514,6 +492,12 @@ document.addEventListener('DOMContentLoaded', () => {
 	initSnippetGroups();
 	initNormalizeButton();
 	initDeletedToggle();
+
+	if (typeof initDeletedToggle === "function") {
+		initDeletedToggle();
+	}
+
+	initSnippetReorder();
 
 	document.querySelector('.code-btn.plus')?.addEventListener('click', addCodeBlock);
 	document.querySelector('.code-btn.minus')?.addEventListener('click', removeCodeBlock);
