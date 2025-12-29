@@ -353,14 +353,18 @@ async function deleteSnippet(column) {
 }
 
 // ===============================
-// 選択中グループを削除（修正版）
+// 選択中グループを削除（修正版：二重バインド防止付き）
 // ===============================
 document.addEventListener('DOMContentLoaded', () => {
 	const deleteGroupBtn = document.querySelector('.btn-delete-group');
 	const groupPicker = document.getElementById('group-picker');
 	const selectedGroupDisplay = document.getElementById('selected-group');
 
-	deleteGroupBtn?.addEventListener('click', async () => {
+	// ★追加：二重バインド防止
+	if (!deleteGroupBtn || deleteGroupBtn.dataset.init) return;
+	deleteGroupBtn.dataset.init = 'true';
+
+	deleteGroupBtn.addEventListener('click', async () => {
 		let groupId;
 
 		// ① 入力値がある場合は優先
@@ -490,11 +494,6 @@ document.addEventListener('click', e => {
 		return;
 	}
 
-	if (e.target.classList.contains('btn-delete-group')) {
-		const groupId = column?.dataset.groupId;
-		deleteGroup(groupId).catch(console.error);
-		return;
-	}
 });
 
 // ===============================
