@@ -332,6 +332,43 @@ async function restoreSnippet(column) {
 
 	location.reload();
 }
+// ===============================
+// グループ削除（選択中）
+// ===============================
+async function deleteSelectedGroup() {
+	const contextPath = document.body.dataset.contextPath || "";
+
+	// 表示中（active）のグループを優先
+	const activeGroup = document.querySelector(".snippet-group.active");
+	let groupId = activeGroup?.dataset?.id;
+
+	// active がなければ picker の値
+	if (!groupId) {
+		const picker = document.getElementById("group-picker");
+		groupId = picker?.value?.trim();
+	}
+
+	if (!groupId) {
+		alert("削除するグループが選択されていません");
+		return;
+	}
+
+	if (!confirm(`グループID ${groupId} を削除しますか？`)) return;
+
+	const res = await fetch(`${contextPath}/SnippetGroupDeleteServlet`, {
+		method: "POST",
+		headers: { "Content-Type": "application/x-www-form-urlencoded" },
+		body: "groupId=" + encodeURIComponent(groupId)
+	});
+
+	// 成功は 204 No Content
+	if (!res.ok) {
+		throw new Error("SnippetGroupDeleteServlet failed: " + res.status);
+	}
+
+	location.reload();
+}
+
 
 // ===============================
 // クリックイベント（削除/復元）
@@ -341,6 +378,13 @@ async function restoreSnippet(column) {
 document.addEventListener('click', (e) => {
 	const deleteBtn = e.target.closest('.btn-delete-snippet');
 	const restoreBtn = e.target.closest('.btn-restore-snippet');
+
+	// ★ 選択中グループ削除
+	const deleteGroupBtn = e.target.closest('.btn-delete-group');
+	if (deleteGroupBtn) {
+		Promise.resolve(deleteSelectedGroup()).catch(console.error);
+		return;
+	}
 
 	// 削除
 	if (deleteBtn) {
@@ -358,8 +402,6 @@ document.addEventListener('click', (e) => {
 		return;
 	}
 });
-
-
 
 // ===============================
 // スニペット並び替え（group2）【修正版】
