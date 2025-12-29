@@ -268,16 +268,23 @@ function updateButtonStates() {
 // ===============================
 function initNormalizeButton() {
 	const btn = document.getElementById('btn-normalize-columns');
-	btn?.addEventListener('click', () => {
+	if (!btn || btn.dataset.init) return;
+	btn.dataset.init = 'true';
+
+	btn.addEventListener('click', () => {
 		const container = document.getElementById('input-columns');
 		if (container) normalizeColumnWidths(container);
 	});
 }
 
+
 // ===============================
 // スニペット管理（ホイール＋表示制御＋個別均等化）
 // ===============================
 function initSnippetGroups() {
+	if (initSnippetGroups._inited) return; // ★追加
+	initSnippetGroups._inited = true;      // ★追加
+
 	const groups = Array.from(document.querySelectorAll('.snippet-group'));
 	if (!groups.length) return;
 
@@ -295,7 +302,8 @@ function initSnippetGroups() {
 
 		const btn = groups[i].querySelector('.btn-normalize-columns');
 		if (btn) {
-			btn.addEventListener('click', () => normalizeColumnWidths(groups[i]));
+			// ★上書きにして多重登録を防ぐ（showGroupが何回呼ばれても1つだけ）
+			btn.onclick = () => normalizeColumnWidths(groups[i]);
 		}
 	}
 
@@ -457,7 +465,8 @@ async function restoreSnippet(column) {
 // ===============================
 function initDeletedToggle() {
 	const toggleDeletedBtn = document.getElementById('toggle-deleted-btn');
-	if (!toggleDeletedBtn) return;
+	if (!toggleDeletedBtn || toggleDeletedBtn.dataset.init) return;
+	toggleDeletedBtn.dataset.init = 'true';
 
 	let showDeleted = true; // 初期は表示状態
 
