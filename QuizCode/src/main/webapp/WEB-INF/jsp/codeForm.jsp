@@ -14,30 +14,31 @@
 <!-- 統合CSS -->
 <link rel="stylesheet"
 	href="${pageContext.request.contextPath}/css/layout-all.css">
-<!-- codeForm 編集モード用（新規） -->
+<link rel="stylesheet"
+	href="${pageContext.request.contextPath}/css/buttons.css">
+
+<!-- codeForm 編集モード用 -->
 <link rel="stylesheet"
 	href="${pageContext.request.contextPath}/css/codeForm-edit.css">
 
 <!-- JS -->
 <script defer
 	src="${pageContext.request.contextPath}/js/snippet-manager.js"></script>
-<!-- codeForm 編集モード用（新規） -->
 <script defer
 	src="${pageContext.request.contextPath}/js/codeForm-edit.js"></script>
-
 
 <style>
 /* ==================================================
    codeForm.jsp 専用（上下分割・この画面の配置だけ）
 ================================================== */
 
-/* この画面は上下リサイズ前提なので、全体スクロールは閉じる */
 /* ページ全体：上下flex */
 .page {
 	display: flex;
 	flex-direction: column;
 	height: 100vh;
 }
+
 /* タイトル行を安定させる */
 .group2 .code-column h4 {
 	display: flex;
@@ -50,7 +51,7 @@
 .group1 {
 	height: 350px; /* 初期値 */
 	min-height: 0; /* 0まで潰せる */
-	overflow: hidden; /* サンプルと同じ。スクロールさせたいなら auto */
+	overflow: hidden; /* スクロールさせたいなら auto */
 }
 
 .group1 form {
@@ -66,11 +67,13 @@
 	min-height: 15px; /* 下が消えない保険 */
 	overflow: auto;
 }
+
 /* ハンドルは幅固定でズレにくくする */
 .group2 .drag-handle {
 	flex: 0 0 auto;
 }
-/* ピッカー行（直書きstyleをクラス化） */
+
+/* ピッカー行 */
 .picker-container--row {
 	display: flex;
 	align-items: flex-start;
@@ -86,11 +89,12 @@
 	gap: 4px;
 	min-width: 180px;
 }
-/* group2 の code-columns は横並びで並べ替えが見えるようにする */
+
+/* group2 の code-columns は横並びで並び替えが見えるようにする */
 .group2 .code-columns {
 	display: flex;
 	flex-wrap: nowrap;
-	gap: 0; /* resizerがあるならgapは0推奨 */
+	gap: 0;
 }
 
 /* group2 の code-column は横方向に縮められる必要がある */
@@ -109,7 +113,7 @@
 	gap: 6px;
 }
 
-/* 並び替えハンドル（リサイザーと衝突させない：ここからのみドラッグ開始） */
+/* 並び替えハンドル */
 .drag-handle {
 	display: inline-block;
 	margin-right: 8px;
@@ -140,13 +144,13 @@ body.resizing-active .drag-handle {
 	<div class="page">
 
 		<!-- =========================
-         グループ1（フォーム＋登録ボタン）
+         グループ1（フォーム）
          ========================= -->
-		<div class="group1">
-			<form id="snippet-form" action="CodeFormRegisterServlet"
-				method="post">
+		<div class="group1" data-role="topPane">
+			<form id="snippet-form" data-role="snippetForm"
+				action="CodeFormRegisterServlet" method="post">
 
-				<!-- ★編集状態（更新対象） -->
+				<!-- 編集状態（更新対象） -->
 				<input type="hidden" id="editMode" name="editMode" value="0">
 				<input type="hidden" id="editSnippetId" name="editSnippetId"
 					value=""> <input type="hidden" id="editGroupId"
@@ -155,103 +159,122 @@ body.resizing-active .drag-handle {
 				<!-- グループ名 -->
 				<div class="group-title-area">
 					<input type="text" id="edit-group-title" name="groupTitle"
-						placeholder="グループ名を入力" required>
+						data-role="groupTitle" placeholder="グループ名を入力" required>
 				</div>
 
 				<!-- コード入力エリア -->
-				<div class="code-area" id="resizable-code-area">
-					<div class="code-columns" id="input-columns">
+				<div class="code-area" id="resizable-code-area"
+					data-role="resizableCodeArea">
+					<div class="code-columns" id="input-columns"
+						data-role="inputColumns">
 
-						<!-- ★左：編集 -->
-						<div class="code-column">
+						<!-- 左：編集 -->
+						<div class="code-column" data-role="editColumn">
 							<input type="text" id="edit-title" name="title"
-								placeholder="タイトル">
-							<textarea id="edit-code" name="code"></textarea>
+								data-role="editTitle" placeholder="タイトル">
+							<textarea id="edit-code" name="code" data-role="editCode"></textarea>
 						</div>
 
-						<div class="column-resizer"></div>
+						<div class="column-resizer" data-role="columnResizer"></div>
 
-						<!-- ★右カラム：通常は登録用 / 編集時は編集前プレビューに切替 -->
-						<div class="code-column right-column">
+						<!-- 右：登録2本目 / 編集時は編集前プレビュー -->
+						<div class="code-column right-column" data-role="rightColumn">
 
 							<!-- 通常（登録用の2本目） -->
-							<div class="right-normal">
+							<div class="right-normal" data-role="rightNormal">
 								<input type="text" id="title2" name="title" placeholder="タイトル">
 								<textarea id="code2" name="code"></textarea>
 							</div>
 
 							<!-- 編集モード（編集前プレビュー） -->
-							<div class="right-preview">
+							<div class="right-preview" data-role="rightPreview">
 								<input type="text" id="preview-title" placeholder="編集前タイトル"
 									readonly>
 								<textarea id="preview-code" placeholder="編集前コード" readonly></textarea>
 							</div>
 
 						</div>
-
-
 					</div>
 				</div>
 
 				<!-- コード操作ボタン -->
-				<div class="editor-actions code-controls">
-					<button type="button" class="code-btn minus" id="btn-minus">
+				<div class="editor-actions code-controls" data-role="columnControls">
+					<button type="button" class="btn btn--danger code-btn minus"
+						id="btn-minus" data-action="removeColumn">
 						<span>―</span> コードを削除
 					</button>
-					<button type="button" class="code-btn plus" id="btn-plus">
+
+					<button type="button" class="btn btn--secondary code-btn plus"
+						id="btn-plus" data-action="addColumn">
 						<span>＋</span> コードを追加
 					</button>
 				</div>
 
-				<div class="editor-actions code-controls">
-					<button type="button" class="code-btn normalize"
-						id="btn-normalize-columns">均等幅に揃える</button>
+				<div class="editor-actions code-controls"
+					data-role="normalizeControls">
+					<button type="button" class="btn btn--secondary code-btn normalize"
+						id="btn-normalize-columns" data-action="normalizeColumns">
+						均等幅に揃える</button>
 				</div>
 
-				<!-- ★登録ボタン（編集モードで切替） -->
-				<div class="editor-actions submit-area">
-					<button type="submit" id="btn-submit">登録</button>
-					<button type="button" id="btn-cancel-edit" hidden="hidden">キャンセル</button>
+				<!-- 登録/キャンセル（編集モードで切替） -->
+				<div class="editor-actions submit-area" data-role="submitControls">
+					<button type="submit" class="btn btn--primary" id="btn-submit"
+						data-action="submit">登録</button>
+
+					<button type="button" class="btn btn--secondary"
+						id="btn-cancel-edit" data-action="cancelEdit" hidden="hidden">
+						キャンセル</button>
 				</div>
 
 			</form>
-
 		</div>
 
 		<!-- =========================
          リサイザー
          ========================= -->
 		<div class="vertical-resizer" data-target=".group1"
-			data-min-bottom="15"></div>
+			data-min-bottom="15" data-role="verticalResizer"></div>
 
 		<!-- =========================
          グループ2（下ブロック）
          ========================= -->
-		<div class="group2">
+		<div class="group2" data-role="bottomPane">
 			<!-- グループ選択と操作ボタン -->
-			<div class="picker-container picker-container--row">
+			<div class="picker-container picker-container--row"
+				data-role="groupPickerRow">
 
 				<!-- 左側：グループ情報 -->
-				<div class="group1-info group1-info--stack">
+				<div class="group1-info group1-info--stack"
+					data-role="groupPickerInfo">
 					<label for="group-picker">登録されたグループ:</label> <input type="number"
-						id="group-picker" min="1" placeholder="ID入力またはホイールで選択">
-					<div id="hint">入力が空のとき、ホイールでグループIDを選択できます</div>
-					<div id="selected-group">
+						id="group-picker" data-role="groupPicker" min="1"
+						placeholder="ID入力またはホイールで選択">
+
+					<div id="hint" data-role="groupPickerHint">
+						入力が空のとき、ホイールでグループIDを選択できます</div>
+
+					<div id="selected-group" data-role="selectedGroup">
 						選択中: -
 						<%=request.getAttribute("allGroups") != null ? ((List<?>) request.getAttribute("allGroups")).size() : 0%>
 					</div>
 				</div>
 
 				<!-- 中央：ボタン群（固定） -->
-				<div class="group2-buttons">
-					<button type="button" class="btn-delete-group">選択中グループを削除</button>
-					<button type="button" id="toggle-deleted-btn">削除済スニペットを表示</button>
+				<div class="group2-buttons" data-role="groupActions">
+					<button type="button" class="btn btn--danger btn-delete-group"
+						data-action="deleteGroup">選択中グループを削除</button>
+
+					<!-- initDeletedToggle が id 依存なので維持 -->
+					<button type="button" class="btn btn--secondary"
+						id="toggle-deleted-btn" data-action="toggleDeleted">
+						削除済スニペットを表示</button>
 				</div>
 
 			</div>
 
 			<!-- グループ表示 -->
-			<div id="group-container">
+			<div id="group-container" data-role="groupContainer">
 				<%
 				List<SnippetGroup> allGroups = (List<SnippetGroup>) request.getAttribute("allGroups");
 				Map<Integer, List<CodeSnippet>> groupedSnippets = (Map<Integer, List<CodeSnippet>>) request
@@ -261,8 +284,9 @@ body.resizing-active .drag-handle {
 					for (SnippetGroup group : allGroups) {
 						List<CodeSnippet> snippets = groupedSnippets != null ? groupedSnippets.get(group.getId()) : null;
 				%>
-				<div class="snippet-group" data-id="<%=group.getId()%>">
-					<div class="group-title">
+				<div class="snippet-group" data-id="<%=group.getId()%>"
+					data-role="snippetGroup">
+					<div class="group-title" data-role="groupTitle">
 						<%=HtmlEscapeUtil.escapeAndNormalize(group.getTitle())%>
 						<%
 						if (group.isDeleted()) {
@@ -273,54 +297,67 @@ body.resizing-active .drag-handle {
 						%>
 					</div>
 
-					<div>
-						<button type="button" class="btn-normalize-columns">均等化</button>
+					<div data-role="groupNormalizeArea">
+						<button type="button"
+							class="btn btn--secondary btn--sm btn-normalize-columns"
+							data-action="normalizeGroupColumns">均等化</button>
 					</div>
 
 					<%
 					if (snippets != null && !snippets.isEmpty()) {
 					%>
-					<div class="code-columns">
+					<div class="code-columns" data-role="groupColumns">
 						<%
 						for (int i = 0; i < snippets.size(); i++) {
 							CodeSnippet s = snippets.get(i);
 						%>
 						<div class="code-column<%=s.isDeleted() ? " deleted" : ""%>"
 							data-snippet-id="<%=s.getId()%>"
-							data-group-id="<%=group.getId()%>">
+							data-group-id="<%=group.getId()%>" data-role="snippetColumn">
 
-							<h4>
+							<h4 data-role="snippetHeader">
 								<span class="drag-handle" title="左右にドラッグして並び替え">≡</span>
 								<%=HtmlEscapeUtil.escapeAndNormalize(s.getTitle())%>
 								<%
 								if (s.isDeleted()) {
-								%><span class="deleted">(削除済)</span>
+								%>
+								<span class="deleted">(削除済)</span>
 								<%
 								}
 								%>
 							</h4>
-							<div class="snippet-actions">
+
+							<div class="snippet-actions" data-role="snippetActions">
 								<%
 								if (!s.isDeleted()) {
 								%>
-								<button type="button" class="btn-edit-snippet">編集</button>
-								<button type="button" class="btn-delete-snippet">削除</button>
+								<button type="button"
+									class="btn btn--secondary btn--sm btn-edit-snippet"
+									data-action="editSnippet">編集</button>
+
+								<button type="button"
+									class="btn btn--danger btn--sm btn-delete-snippet"
+									data-action="deleteSnippet">削除</button>
 								<%
 								} else {
 								%>
-								<button type="button" class="btn-restore-snippet">復元</button>
+								<button type="button"
+									class="btn btn--ghost btn--sm btn-restore-snippet"
+									data-action="restoreSnippet">復元</button>
 								<%
 								}
 								%>
 							</div>
+
 							<pre class="code-box<%=s.isDeleted() ? " deleted" : ""%>">
 <code><%=HtmlEscapeUtil.escapeAndNormalize(s.getCode())%></code>
 							</pre>
 						</div>
+
 						<%
 						if (i < snippets.size() - 1) {
 						%>
-						<div class="column-resizer"></div>
+						<div class="column-resizer" data-role="columnResizer"></div>
 						<%
 						}
 						%>
@@ -344,7 +381,5 @@ body.resizing-active .drag-handle {
 		</div>
 
 	</div>
-
-
 </body>
 </html>

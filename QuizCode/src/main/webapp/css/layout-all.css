@@ -195,59 +195,9 @@ body.resizing-active {
 
 
 /* ==================================================
-   5. 操作ボタン共通
+   5. 操作ボタン共通 buttons.cssへ
 ================================================== */
-.editor-actions {
-	margin: 0;
-}
 
-.editor-actions button {
-	border-radius: 6px;
-	border: 1px solid #ccc;
-	cursor: pointer;
-	transition: background 0.2s;
-}
-
-/* コード追加・削除 */
-.editor-actions.code-controls {
-	display: flex;
-	justify-content: center;
-	gap: 12px;
-	margin-top: 10px;
-}
-
-.editor-actions.code-controls .code-btn {
-	width: 120px;
-	height: 36px;
-	display: flex;
-	flex-direction: column;
-	justify-content: center;
-	align-items: center;
-	background: #f0f0f0;
-}
-
-.editor-actions.code-controls button:hover {
-	background: #e0e0ff;
-}
-
-/* 登録ボタン */
-.editor-actions.submit-area {
-	display: flex;
-	justify-content: flex-start;
-	margin-top: 12px;
-}
-
-.editor-actions.submit-area button {
-	width: 100px;
-	height: 36px;
-	font-size: 16px;
-	font-weight: bold;
-	background: #d0f0d0;
-}
-
-.editor-actions.submit-area button:hover {
-	background: #b0e0b0;
-}
 
 /* ==================================================
    6. スニペット表示共通

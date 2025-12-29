@@ -1,20 +1,45 @@
 (() => {
-	const form = document.getElementById("snippet-form");
+	// ===============================
+	// 要素参照（data-action 優先 / ID互換）
+	// ===============================
+	const form =
+		document.getElementById("snippet-form") ||
+		document.querySelector('form[action*="CodeFormRegisterServlet"]');
 	if (!form) return;
 
 	const ctx = document.body.dataset.contextPath || "";
 
-	const editSnippetId = document.getElementById("editSnippetId");
-	const editGroupId = document.getElementById("editGroupId");
+	// hidden（更新対象）
+	const editSnippetId =
+		document.getElementById("editSnippetId") ||
+		document.querySelector('input[name="editSnippetId"]');
 
-	const groupTitleInput = document.getElementById("edit-group-title");
+	const editGroupId =
+		document.getElementById("editGroupId") ||
+		document.querySelector('input[name="editGroupId"]');
+
+	// グループ名
+	const groupTitleInput =
+		document.getElementById("edit-group-title") ||
+		document.querySelector('input[name="groupTitle"]');
 
 	// 左（編集）
-	const titleInput = document.getElementById("edit-title");
-	const codeArea = document.getElementById("edit-code");
+	const titleInput =
+		document.getElementById("edit-title") ||
+		document.querySelector('#input-columns .code-column input[type="text"]');
 
-	const btnSubmit = document.getElementById("btn-submit");
-	const btnCancel = document.getElementById("btn-cancel-edit");
+	const codeArea =
+		document.getElementById("edit-code") ||
+		document.querySelector('#input-columns .code-column textarea');
+
+	// 送信/キャンセル（data-action優先）
+	const btnSubmit =
+		document.querySelector('[data-action="submit"]') ||
+		document.getElementById("btn-submit");
+
+	const btnCancel =
+		document.querySelector('[data-action="cancelEdit"]') ||
+		document.getElementById("btn-cancel-edit");
 
 	const registerAction = "CodeFormRegisterServlet";
 	const updateAction = `${ctx}/SnippetUpdateServlet`;
@@ -23,7 +48,11 @@
 	// 下の「編集」→ 上へ転送
 	// -----------------------------
 	document.addEventListener("click", (e) => {
-		const btn = e.target.closest(".btn-edit-snippet");
+		// data-action を優先（互換で旧クラスも拾う）
+		const btn =
+			e.target.closest('[data-action="editSnippet"]') ||
+			e.target.closest(".btn-edit-snippet");
+
 		if (!btn) return;
 
 		const col = btn.closest(".group2 .code-column");
@@ -42,14 +71,17 @@
 		const code = col.querySelector("pre.code-box code")?.textContent ?? "";
 
 		enterEditMode({ snippetId, groupId, groupTitle, title, code });
-
 		titleInput?.focus();
 	});
 
+	// -----------------------------
 	// キャンセル
+	// -----------------------------
 	btnCancel?.addEventListener("click", () => exitEditMode(true));
 
+	// -----------------------------
 	// 編集モードなのに対象IDがない submit は禁止（事故防止）
+	// -----------------------------
 	form.addEventListener("submit", (e) => {
 		if (document.body.classList.contains("is-editing")) {
 			if (!editSnippetId?.value) {
@@ -70,7 +102,7 @@
 		if (editSnippetId) editSnippetId.value = snippetId;
 		if (editGroupId) editGroupId.value = groupId;
 
-		// ★グループ名：編集可能にする（readOnlyにしない）
+		// グループ名：編集可能
 		if (groupTitleInput) {
 			groupTitleInput.value = groupTitle;
 			groupTitleInput.readOnly = false;
@@ -86,11 +118,11 @@
 		const previewTitleNow = document.getElementById("preview-title");
 		const previewCodeNow = document.getElementById("preview-code");
 
-		// 右：編集前プレビューに入れる
+		// 右：編集前プレビュー
 		if (previewTitleNow) previewTitleNow.value = title;
 		if (previewCodeNow) previewCodeNow.value = code;
 
-		// ★更新中は右（登録2本目）を送信対象から外す
+		// 更新中は右（登録2本目）を送信対象から外す
 		if (title2Now) title2Now.removeAttribute("name");
 		if (code2Now) code2Now.removeAttribute("name");
 
@@ -100,7 +132,7 @@
 		if (btnSubmit) btnSubmit.textContent = "更新保存";
 		if (btnCancel) btnCancel.hidden = false;
 
-		// ★列数が変わっている可能性があるのでボタン状態も更新
+		// 列数が変わっている可能性があるのでボタン状態も更新
 		if (typeof updateButtonStates === "function") updateButtonStates();
 
 		bringResizerToFront();
@@ -128,7 +160,7 @@
 		if (btnCancel) btnCancel.hidden = true;
 
 		if (clearInputs) {
-			// ★キャンセル時：グループ名も消す（要望）
+			// キャンセル時：グループ名も消す
 			if (groupTitleInput) groupTitleInput.value = "";
 
 			if (titleInput) titleInput.value = "";
@@ -197,7 +229,7 @@
 			columns.insertBefore(resizer, right);
 		}
 
-		// ★新しくresizerを作った場合、イベントが付いてないので initColumnResizers を呼ぶ
+		// 新しくresizerを作った場合、イベントが付いてないので initColumnResizers を呼ぶ
 		if (typeof initColumnResizers === "function") initColumnResizers(columns);
 
 		resizer.style.position = "relative";

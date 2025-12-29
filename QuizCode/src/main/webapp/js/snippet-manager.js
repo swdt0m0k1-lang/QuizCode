@@ -220,8 +220,12 @@ function removeCodeBlock() {
 
 function updateButtonStates() {
 	const cols = document.querySelectorAll('#input-columns .code-column');
-	const addBtn = document.querySelector('.code-btn.plus');
-	const removeBtn = document.querySelector('.code-btn.minus');
+	const addBtn =
+		document.querySelector('[data-action="addColumn"]') ||
+		document.querySelector('.code-btn.plus');
+	const removeBtn =
+		document.querySelector('[data-action="removeColumn"]') ||
+		document.querySelector('.code-btn.minus');
 
 	if (addBtn) {
 		addBtn.disabled = cols.length >= MAX_COLUMNS;
@@ -234,7 +238,12 @@ function updateButtonStates() {
 }
 
 function initNormalizeButton() {
-	const btn = document.getElementById('btn-normalize-columns');
+	// 旧: id="btn-normalize-columns" 依存をやめる
+	// 新: data-action="normalizeColumns" を優先（id/クラスは互換で残す）
+	const btn =
+		document.querySelector('[data-action="normalizeColumns"]') ||
+		document.getElementById('btn-normalize-columns');
+
 	if (!btn || btn.dataset.init) return;
 	btn.dataset.init = 'true';
 
@@ -245,6 +254,7 @@ function initNormalizeButton() {
 }
 
 
+// WebContent/js/snippet-manager.js
 // ===============================
 // グループ表示（既存）
 // ===============================
@@ -257,36 +267,60 @@ function initSnippetGroups() {
 
 	const maxGroups = groups.length;
 	let index = 0;
-	const picker = document.getElementById('group-picker');
-	const display = document.getElementById('selected-group');
+
+	const picker =
+		document.querySelector('[data-role="groupPicker"]') ||
+		document.getElementById('group-picker');
+
+	const display =
+		document.querySelector('[data-role="selectedGroup"]') ||
+		document.getElementById('selected-group');
+
+	if (!picker || !display) return;
 
 	function showGroup(i) {
 		groups.forEach((g, n) => g.classList.toggle('active', n === i));
 		index = i;
-		display.textContent = '選択中: ' + groups[i].dataset.id + ' / ' + maxGroups;
 
+		const groupId = groups[i].dataset.id;
+		display.textContent = '選択中: ' + groupId + ' / ' + maxGroups;
+
+		// このグループ内だけに左右リサイザーを付与
 		initColumnResizers(groups[i]);
 
-		const btn = groups[i].querySelector('.btn-normalize-columns');
-		if (btn) btn.onclick = () => normalizeColumnWidths(groups[i]);
+		// ★ここが修正点：
+		// 「このグループ内の均等化ボタン」だけ拾う（data-action優先、互換で旧classも見る）
+		const normalizeBtn =
+			groups[i].querySelector('[data-action="normalizeGroupColumns"]') ||
+			groups[i].querySelector('.btn-normalize-columns');
+
+		// ★作用対象も「このグループの columns」だけに限定する
+		const colsContainer =
+			groups[i].querySelector('[data-role="groupColumns"]') ||
+			groups[i].querySelector('.code-columns');
+
+		if (normalizeBtn && colsContainer) {
+			normalizeBtn.onclick = () => normalizeColumnWidths(colsContainer);
+		}
 	}
 
 	function updateDisplay() {
 		if (picker.value.trim() === '') {
 			showGroup(index);
-		} else {
-			const val = parseInt(picker.value, 10);
-			const i = groups.findIndex(g => parseInt(g.dataset.id) === val);
-			if (i >= 0) showGroup(i);
+			return;
 		}
+
+		const val = parseInt(picker.value, 10);
+		const i = groups.findIndex(g => parseInt(g.dataset.id, 10) === val);
+		if (i >= 0) showGroup(i);
 	}
 
-	picker.addEventListener('wheel', e => {
+	picker.addEventListener('wheel', (e) => {
 		if (picker.value.trim() !== '') return;
 		e.preventDefault();
 		index = (index + (e.deltaY > 0 ? 1 : -1) + groups.length) % groups.length;
 		updateDisplay();
-	});
+	}, { passive: false });
 
 	picker.addEventListener('input', updateDisplay);
 	picker.addEventListener('focus', updateDisplay);
@@ -294,6 +328,7 @@ function initSnippetGroups() {
 
 	showGroup(index);
 }
+
 
 // ===============================
 // スニペット削除 / 復元（DB反映）
@@ -332,6 +367,8 @@ async function restoreSnippet(column) {
 
 	location.reload();
 }
+
+
 // ===============================
 // グループ削除（選択中）
 // ===============================
@@ -371,37 +408,51 @@ async function deleteSelectedGroup() {
 
 
 // ===============================
-// クリックイベント（削除/復元）
+// クリックイベント（data-action 優先 / 旧クラス互換）
 // ===============================
+document.addEventListener("click", (e) => {
+	// 1) data-action を最優先
+	const actionEl = e.target.closest("[data-action]");
+	const action = actionEl?.dataset?.action || "";
 
+	// 2) 旧クラス互換（data-action が付いてない場合でも動く）
+	const isDeleteGroup = !!e.target.closest(".btn-delete-group");
+	const isDeleteSnippet = !!e.target.closest(".btn-delete-snippet");
+	const isRestoreSnippet = !!e.target.closest(".btn-restore-snippet");
 
-document.addEventListener('click', (e) => {
-	const deleteBtn = e.target.closest('.btn-delete-snippet');
-	const restoreBtn = e.target.closest('.btn-restore-snippet');
-
-	// ★ 選択中グループ削除
-	const deleteGroupBtn = e.target.closest('.btn-delete-group');
-	if (deleteGroupBtn) {
+	// ---- group 操作 ----
+	if (action === "deleteGroup" || isDeleteGroup) {
 		Promise.resolve(deleteSelectedGroup()).catch(console.error);
 		return;
 	}
 
-	// 削除
-	if (deleteBtn) {
-		const column = deleteBtn.closest('.code-column');
+	// ---- snippet 操作 ----
+	if (action === "deleteSnippet" || isDeleteSnippet) {
+		const column = e.target.closest(".code-column");
 		if (!column) return;
 		Promise.resolve(deleteSnippet(column)).catch(console.error);
 		return;
 	}
 
-	// 復元
-	if (restoreBtn) {
-		const column = restoreBtn.closest('.code-column');
+	if (action === "restoreSnippet" || isRestoreSnippet) {
+		const column = e.target.closest(".code-column");
 		if (!column) return;
 		Promise.resolve(restoreSnippet(column)).catch(console.error);
 		return;
 	}
+
+	// ---- 上部入力の列操作 ----
+	if (action === "addColumn") {
+		addCodeBlock();
+		return;
+	}
+	if (action === "removeColumn") {
+		removeCodeBlock();
+		return;
+	}
+	// normalizeColumns は initNormalizeButton() が click を張るのでここでは不要
 });
+
 
 // ===============================
 // スニペット並び替え（group2）【修正版】
@@ -418,11 +469,10 @@ function initSnippetReorder() {
 	let parentCols = null;
 
 	// ★保険：group2 の .code-columns が横並びでないと「入れ替えても見えない」
-	// CSSで管理できるなら不要。効いてない場合のみJSで補強。
 	document.querySelectorAll(".group2 .code-columns").forEach(cols => {
 		const cs = window.getComputedStyle(cols);
 		if (cs.display !== "flex") cols.style.display = "flex";
-		if (cs.flexWrap === "wrap") cols.style.flexWrap = "nowrap"; // 横1列想定
+		if (cs.flexWrap === "wrap") cols.style.flexWrap = "nowrap";
 	});
 
 	function detachResizers(colsContainer) {
@@ -430,7 +480,6 @@ function initSnippetReorder() {
 	}
 
 	function getTargetColumnFromPoint(x, y) {
-		// handleの上でも拾えるように
 		const el = document.elementFromPoint(x, y);
 		return el?.closest(".group2 .code-columns .code-column") || null;
 	}
@@ -464,11 +513,9 @@ function initSnippetReorder() {
 
 		draggingCol.classList.remove("dragging");
 
-		// UI復元（ここで落ちないのが最重要）
 		rebuildResizers(parentCols);
 		initColumnResizers(parentCols);
 
-		// 保存は失敗してもUI維持（awaitしないと離す体感が軽い）
 		const ids = Array.from(parentCols.querySelectorAll(":scope > .code-column"))
 			.map(c => c.dataset.snippetId)
 			.filter(Boolean);
@@ -488,7 +535,6 @@ function initSnippetReorder() {
 		cleanupPointer();
 	}
 
-	// drag開始：ハンドル限定（Pointer Events）
 	document.addEventListener("pointerdown", (e) => {
 		const handle = e.target.closest(".drag-handle");
 		if (!handle) return;
@@ -506,7 +552,6 @@ function initSnippetReorder() {
 		detachResizers(parentCols);
 		draggingCol.classList.add("dragging");
 
-		// ★掴み続ける（途中で外れない）
 		try { handle.setPointerCapture(e.pointerId); } catch (_) { }
 
 		document.addEventListener("pointermove", onPointerMove, { capture: true });
@@ -517,8 +562,16 @@ function initSnippetReorder() {
 	}, { passive: false });
 }
 
+
+// ===============================
+// 削除済スニペットの表示切替
+// ===============================
 function initDeletedToggle() {
-	const toggleDeletedBtn = document.getElementById('toggle-deleted-btn');
+	// data-action 優先（互換で id も見る）
+	const toggleDeletedBtn =
+		document.querySelector('[data-action="toggleDeleted"]') ||
+		document.getElementById('toggle-deleted-btn');
+
 	if (!toggleDeletedBtn || toggleDeletedBtn.dataset.init) return;
 	toggleDeletedBtn.dataset.init = 'true';
 
@@ -555,9 +608,9 @@ function rebuildResizers(colsContainer) {
 		colsContainer.insertBefore(resizer, cols[i + 1]);
 	}
 
-	// 幅が変になりやすいので一旦均等化（不要なら消してOK）
 	normalizeColumnWidths(colsContainer);
 }
+
 
 // ===============================
 // DB保存
@@ -583,15 +636,7 @@ document.addEventListener('DOMContentLoaded', () => {
 	initSnippetGroups();
 	initNormalizeButton();
 	initDeletedToggle();
-
-	if (typeof initDeletedToggle === "function") {
-		initDeletedToggle();
-	}
-
 	initSnippetReorder();
-
-	document.querySelector('.code-btn.plus')?.addEventListener('click', addCodeBlock);
-	document.querySelector('.code-btn.minus')?.addEventListener('click', removeCodeBlock);
 
 	updateButtonStates();
 });
