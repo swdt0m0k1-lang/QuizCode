@@ -564,32 +564,64 @@ function initSnippetReorder() {
 
 
 // ===============================
-// 削除済スニペットの表示切替
+// 削除済スニペット表示トグル（既存）＋ グループ自動スキップ（追加）
+//  - 表示モード：今まで通り（削除済も含めて全部表示）
+//  - 隠すモード：削除済（TRUE）を隠す ＋ 結果0本のグループは非表示
+//      * 全TRUEグループ → 非表示
+//      * 登録0件グループ → 非表示
 // ===============================
 function initDeletedToggle() {
-	// data-action 優先（互換で id も見る）
-	const toggleDeletedBtn =
-		document.querySelector('[data-action="toggleDeleted"]') ||
-		document.getElementById('toggle-deleted-btn');
+	const btn = document.getElementById('toggle-deleted-btn');
+	if (!btn || btn.dataset.init) return;
+	btn.dataset.init = 'true';
 
-	if (!toggleDeletedBtn || toggleDeletedBtn.dataset.init) return;
-	toggleDeletedBtn.dataset.init = 'true';
+	const container = document.getElementById('group-container');
+	if (!container) return;
 
-	let showDeleted = true;
+	// mode: "showDeleted" | "hideDeleted"
+	btn.dataset.mode = btn.dataset.mode || 'showDeleted';
 
 	const apply = () => {
-		document.querySelectorAll('.code-column.deleted').forEach(col => {
-			col.style.display = showDeleted ? 'flex' : 'none';
+		const hideDeleted = btn.dataset.mode === 'hideDeleted';
+
+		// 1) まず「削除済スニペット（TRUE）を隠す/表示する」＝今までの機能
+		const deletedCols = container.querySelectorAll('.code-column.deleted');
+		deletedCols.forEach(col => {
+			col.style.display = hideDeleted ? 'none' : '';
 		});
-		toggleDeletedBtn.textContent = showDeleted ? '削除済スニペットを隠す' : '削除済スニペットを表示';
+
+		// 2) 追加：隠すモードのときだけ、表示できる列が0本のグループを丸ごと非表示
+		const groups = container.querySelectorAll('[data-role="snippetGroup"]');
+		groups.forEach(groupEl => {
+			if (!hideDeleted) {
+				// 表示モード：今まで通り（グループも必ず表示）
+				groupEl.style.display = '';
+				return;
+			}
+
+			// 隠すモード：
+			// 表示対象 = 「削除済ではない code-column」が1つでもあるグループ
+			// ・全TRUE → 0本 → 非表示
+			// ・0件   → 0本 → 非表示
+			const hasVisibleColumn = !!groupEl.querySelector('.code-column:not(.deleted)');
+			groupEl.style.display = hasVisibleColumn ? '' : 'none';
+		});
+
+		// ボタン文言（好きに変えてOK）
+		btn.textContent = hideDeleted ? '削除済スニペットを表示' : '削除済スニペットを隠す';
 	};
 
-	apply();
-
-	toggleDeletedBtn.addEventListener('click', () => {
-		showDeleted = !showDeleted;
+	btn.addEventListener('click', () => {
+		btn.dataset.mode =
+			(btn.dataset.mode === 'hideDeleted') ? 'showDeleted' : 'hideDeleted';
 		apply();
 	});
+
+	// 削除/復元/追加でDOMが変わっても追従
+	const mo = new MutationObserver(() => apply());
+	mo.observe(container, { childList: true, subtree: true, attributes: true });
+
+	apply();
 }
 
 

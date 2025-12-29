@@ -7,7 +7,7 @@
    0) 共通変数（ここを変えるだけで全体が追従）
 ---------------------------------------------- */
 :root {
-	--btn-height: 36px;
+	--btn-height: 28px;
 	--btn-height-sm: 28px;
 
 	--btn-radius: 8px;
@@ -78,7 +78,6 @@
 .btn:disabled,
 .btn[disabled] {
 	opacity: 0.55;
-	cursor: not-allowed;
 	transform: none;
 	box-shadow: none;
 }

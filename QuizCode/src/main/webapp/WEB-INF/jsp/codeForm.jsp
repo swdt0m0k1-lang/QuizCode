@@ -72,23 +72,67 @@
 .group2 .drag-handle {
 	flex: 0 0 auto;
 }
+/* ==================================================
+   上部：＋ － 均等化ボタンを中央寄せ
+================================================== */
 
-/* ピッカー行 */
-.picker-container--row {
+/* codeForm 上部の操作ボタン行を中央寄せ */
+.code-form-page .editor-actions.code-controls {
 	display: flex;
-	align-items: flex-start;
-	justify-content: space-between;
-	width: 100%;
-	position: relative;
-	margin-bottom: 12px;
+	justify-content: center; /* 横中央 */
+	align-items: center;
+	gap: 12px;
 }
 
+/* 均等化ボタン単体の行も中央寄せ */
+.code-form-page
+  .editor-actions.code-controls
+  [data-action="normalizeColumns"] {
+	margin-inline: auto;
+}
+/* =========================
+   ピッカー行：中央揃えを安定させる（grid版）
+   - 左：グループ情報
+   - 中：ボタン群（常に中央）
+   - 右：将来用の空き（左右バランス用）
+========================= */
+.picker-container--row {
+	display: grid;
+	grid-template-columns: 220px 1fr 220px; /* 左/中央/右 */
+	align-items: start;
+	column-gap: 12px;
+	width: 100%;
+	margin-bottom: 12px;
+	/* 旧 absolute 中央固定に使っていたものは不要 */
+	position: static;
+	justify-content: initial;
+}
+
+/* 左側：グループ情報 */
 .group1-info--stack {
+	grid-column: 1;
 	display: flex;
 	flex-direction: column;
 	gap: 4px;
-	min-width: 180px;
+	min-width: 0; /* grid内で潰せるように */
 }
+
+/* 中央：ボタン群（常に中央） */
+.group2-buttons {
+	grid-column: 2;
+	justify-self: center;
+	align-self: end;
+	/* 旧 absolute を殺す */
+	position: static;
+	left: auto;
+	bottom: auto;
+	transform: none;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+/* 右カラムは現状何も置かない（将来用） */
 
 /* group2 の code-columns は横並びで並び替えが見えるようにする */
 .group2 .code-columns {
@@ -100,17 +144,6 @@
 /* group2 の code-column は横方向に縮められる必要がある */
 .group2 .code-column {
 	min-width: 0;
-}
-
-/* 中央下に固定するボタン群（この画面固有） */
-.group2-buttons {
-	position: absolute;
-	bottom: 0;
-	left: 50%;
-	transform: translateX(-50%);
-	display: flex;
-	flex-direction: column;
-	gap: 6px;
 }
 
 /* 並び替えハンドル */
@@ -137,6 +170,7 @@ body.resizing-active .drag-handle {
 	cursor: grabbing;
 }
 </style>
+
 </head>
 
 <body class="code-form-page"
@@ -252,7 +286,9 @@ body.resizing-active .drag-handle {
 						placeholder="ID入力またはホイールで選択">
 
 					<div id="hint" data-role="groupPickerHint">
-						入力が空のとき、ホイールでグループIDを選択できます</div>
+						入力が空のとき、ホイールで<br> グループIDを選択できます
+					</div>
+
 
 					<div id="selected-group" data-role="selectedGroup">
 						選択中: -
