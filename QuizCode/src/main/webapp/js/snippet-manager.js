@@ -253,8 +253,6 @@ function initNormalizeButton() {
 	});
 }
 
-
-// WebContent/js/snippet-manager.js
 // ===============================
 // グループ表示（既存）
 // ===============================

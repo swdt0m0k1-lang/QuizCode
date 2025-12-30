@@ -6,7 +6,6 @@
 <%@ page import="util.HtmlEscapeUtil"%>
 <%@ page import="model.CodeSnippet"%>
 
-
 <%
 List<Category> categories = (List<Category>) request.getAttribute("categories");
 Map<Integer, List<SnippetGroup>> groupsByCategory = (Map<Integer, List<SnippetGroup>>) request
@@ -15,8 +14,7 @@ Map<Integer, List<SnippetGroup>> groupsByCategory = (Map<Integer, List<SnippetGr
 String selectedGroupId = (String) request.getAttribute("selectedGroupId");
 if (selectedGroupId == null)
 	selectedGroupId = "";
-%>
-<%
+
 SnippetGroup selectedGroup = (SnippetGroup) request.getAttribute("selectedGroup");
 List<CodeSnippet> snippets = (List<CodeSnippet>) request.getAttribute("snippets");
 Boolean includeDeleted = (Boolean) request.getAttribute("includeDeleted");
@@ -24,27 +22,32 @@ if (includeDeleted == null)
 	includeDeleted = false;
 %>
 
-
 <!DOCTYPE html>
 <html>
 <head>
 <meta charset="UTF-8">
 <title>コードスニペット一覧</title>
 
+<!-- 後で外部CSSに差し替えやすいように、ページ専用のclassで囲う -->
 <style>
-html, body {
+/* ===============================
+   ページ専用フック（最重要）
+   後で snippet-list.css に移すときはこのままコピペでOK
+=============================== */
+body.snippet-list-page {
 	margin: 0;
 	height: 100%;
 	font-family: system-ui, sans-serif;
 }
 
-.page {
+.snippet-list-page .page {
 	height: 100vh;
 	display: flex;
 	flex-direction: column;
 }
 
-.header {
+/* header */
+.snippet-list-page .header {
 	padding: 10px 16px;
 	border-bottom: 1px solid #ddd;
 	display: flex;
@@ -52,101 +55,115 @@ html, body {
 	align-items: center;
 }
 
-.header h1 {
+.snippet-list-page .header h1 {
 	margin: 0;
 	font-size: 16px;
 }
 
-.toolbar {
+/* toolbar */
+.snippet-list-page .toolbar {
 	padding: 10px 16px;
 	border-bottom: 1px solid #eee;
 	display: grid;
 	gap: 8px;
 }
 
-.toolbar .row {
+.snippet-list-page .toolbar .row {
 	display: flex;
 	gap: 10px;
 	align-items: center;
 	flex-wrap: wrap;
 }
 
-.toolbar input[type="text"] {
+.snippet-list-page .toolbar input[type="text"] {
 	width: 420px;
 	padding: 4px 6px;
 }
 
-.main {
+/* main layout */
+.snippet-list-page .main {
 	flex: 1;
 	min-height: 0;
 	display: grid;
 	grid-template-columns: 260px 1fr;
 }
 
-.sidebar {
+/* sidebar */
+.snippet-list-page .sidebar {
 	border-right: 1px solid #eee;
 	display: flex;
 	flex-direction: column;
 }
 
-.sidebar-header {
+.snippet-list-page .sidebar-header {
 	padding: 10px 12px;
 	border-bottom: 1px solid #eee;
 	font-weight: 700;
 }
 
-.group-list {
+.snippet-list-page .group-list {
 	padding: 8px;
 	overflow: auto;
 }
 
-.cat-title {
+.snippet-list-page .cat-title {
 	margin: 10px 6px 6px;
 	font-size: 12px;
 	opacity: .75;
 	font-weight: 700;
 }
 
-.group {
+.snippet-list-page .group {
 	padding: 8px 10px;
 	border-radius: 8px;
 	display: flex;
 	justify-content: space-between;
 	cursor: pointer;
+	text-decoration: none;
+	color: inherit;
 }
 
-.group:hover {
+.snippet-list-page .group:hover {
 	background: #f4f4f4;
 }
 
-.group.active {
+.snippet-list-page .group.active {
 	background: #eaeaea;
 	font-weight: 700;
 }
 
-.content {
+.snippet-list-page .group.is-empty {
+	opacity: .5;
+	cursor: default;
+}
+
+/* content */
+.snippet-list-page .content {
 	display: flex;
 	flex-direction: column;
 	min-height: 0;
 }
 
-.content-header {
+.snippet-list-page .content-header {
 	padding: 10px 12px;
 	border-bottom: 1px solid #eee;
 	display: flex;
 	justify-content: space-between;
+	gap: 10px;
+	flex-wrap: wrap;
 }
 
-.content-body {
+.snippet-list-page .content-body {
 	padding: 12px;
 	overflow: auto;
 }
 
-.section {
+/* section */
+.snippet-list-page .section {
 	margin-bottom: 18px;
 }
 
-.section-title {
+.snippet-list-page .section-title {
 	background: #f3f3f3;
 	padding: 8px 10px;
 	border-radius: 10px;
@@ -154,66 +171,90 @@ html, body {
 	display: flex;
 	justify-content: space-between;
 	align-items: center;
+	gap: 10px;
 }
 
-.cards {
+.snippet-list-page .section-sub {
+	margin-top: 10px;
+	font-size: 12px;
+	opacity: .75;
+}
+
+/* cards */
+.snippet-list-page .cards {
 	margin-top: 10px;
 	display: grid;
 	gap: 10px;
 }
 
-.card {
+.snippet-list-page .card {
 	border: 1px solid #ddd;
 	border-radius: 12px;
 	padding: 10px 12px;
 }
 
-.card-title {
+.snippet-list-page .card-title {
 	font-weight: 700;
 	margin-bottom: 6px;
 }
 
-.card-meta {
+.snippet-list-page .card-meta {
 	font-size: 12px;
 	opacity: .75;
 	display: flex;
 	gap: 12px;
+	flex-wrap: wrap;
 }
 
-.card-actions {
+.snippet-list-page .card-actions {
 	margin-top: 8px;
 	display: flex;
 	gap: 8px;
+	flex-wrap: wrap;
 }
 
-.card-actions button {
-	font-size: 12px;
-}
-
-.footer {
+/* footer */
+.snippet-list-page .footer {
 	padding: 6px 12px;
 	border-top: 1px solid #eee;
 	font-size: 12px;
 	opacity: .7;
 }
+
+/* ちょい補助 */
+.snippet-list-page .muted {
+	font-size: 12px;
+	opacity: .7;
+}
+
+.snippet-list-page .link {
+	color: inherit;
+	text-decoration: none;
+}
+
+.snippet-list-page .link:hover {
+	text-decoration: underline;
+}
 </style>
 </head>
 
-<body>
+<!-- ★ contextPath を data 属性で埋める -->
+<body class="snippet-list-page"
+	data-context-path="<%=request.getContextPath()%>">
 	<div class="page">
 
 		<header class="header">
 			<h1>コードスニペット一覧（管理）</h1>
-			<div>
-				<a href="#">入力画面</a> | <a href="#">ログアウト</a>
+			<div class="header-actions">
+				<a class="link" href="#">入力画面</a> | <a class="link" href="#">ログアウト</a>
 			</div>
 		</header>
 
 		<section class="toolbar">
 			<div class="row">
 				🔍 <input type="text" placeholder="title / code / group などで検索">
-				<button>検索</button>
-				<button>クリア</button>
+				<button class="btn btn--secondary btn--sm" type="button">検索</button>
+				<button class="btn btn--secondary btn--sm" type="button">クリア</button>
 			</div>
 
 			<div class="row">
@@ -235,7 +276,6 @@ html, body {
 				<div class="sidebar-header">グループ</div>
 
 				<div class="group-list">
-					<!-- ここは後で「全件」リンクにします（今回は表示だけ） -->
 					<div class="cat-title">カテゴリ</div>
 
 					<%
@@ -252,9 +292,7 @@ html, body {
 						for (SnippetGroup g : gs) {
 							String active = String.valueOf(g.getId()).equals(selectedGroupId) ? "active" : "";
 					%>
-					<!-- クリックで groupId を渡す（Step2で右側が動く） -->
 					<a class="group <%=active%>"
-						style="text-decoration: none; color: inherit;"
 						href="<%=request.getContextPath()%>/snippetList?groupId=<%=g.getId()%>">
 						<span><%=HtmlEscapeUtil.escapeAndNormalize(g.getTitle())%></span>
 						<span>(-)</span>
@@ -263,7 +301,7 @@ html, body {
 					}
 					} else {
 					%>
-					<div class="group" style="opacity: .5; cursor: default;">
+					<div class="group is-empty">
 						<span>（グループなし）</span><span></span>
 					</div>
 					<%
@@ -278,16 +316,15 @@ html, body {
 				</div>
 			</aside>
 
-			<!-- 右：今はプレースホルダ（Step2で groupId のスニペット表示にする） -->
+			<!-- 右：一覧 -->
 			<section class="content">
 				<div class="content-header">
 					<div>
-						<strong>結果一覧</strong><br> <span
-							style="font-size: 12px; opacity: .7;">左からグループを選択（Step2で実データ表示）</span>
+						<strong>結果一覧</strong><br> <span class="muted">左からグループを選択</span>
 					</div>
-					<div>
-						<button>削除済を全復元</button>
-						<button>削除済を全完全削除</button>
+					<div class="content-actions">
+						<button class="btn btn--ghost btn--sm" type="button">削除済を全復元</button>
+						<button class="btn btn--danger btn--sm" type="button">削除済を全完全削除</button>
 					</div>
 				</div>
 
@@ -299,25 +336,25 @@ html, body {
 							%> <%=HtmlEscapeUtil.escapeAndNormalize(selectedGroup.getTitle())%>
 								(<%=(snippets == null ? 0 : snippets.size())%>) <%
  } else {
- %>
-								グループ未選択 <%
+ %> グループ未選択 <%
  }
  %>
 							</span>
 
-							<button <%=(selectedGroup == null ? "disabled" : "")%>>＋
+							<button class="btn btn--primary btn--sm" type="button"
+								<%=(selectedGroup == null ? "disabled" : "")%>>＋
 								このグループに追加</button>
 						</div>
 
-						<div style="margin-top: 10px; font-size: 12px; opacity: .75;">
+						<div class="section-sub">
 							<%
 							String base = request.getContextPath() + "/snippetList";
 							String gid = selectedGroupId.isEmpty() ? "" : ("?groupId=" + selectedGroupId);
 							String on = selectedGroupId.isEmpty() ? "" : ("?groupId=" + selectedGroupId + "&includeDeleted=1");
 							%>
 
-							<a style="color: inherit;" href="<%=base + gid%>">削除済みを含めない</a>
-							&nbsp;|&nbsp; <a style="color: inherit;" href="<%=base + on%>">削除済みも含める</a>
+							<a class="link" href="<%=base + gid%>">削除済みを含めない</a>
+							&nbsp;|&nbsp; <a class="link" href="<%=base + on%>">削除済みも含める</a>
 							<%=includeDeleted ? "（ON）" : "（OFF）"%>
 						</div>
 
@@ -325,6 +362,7 @@ html, body {
 							<%
 							if (selectedGroup == null) {
 							%>
+
 							<div class="card">
 								<div class="card-title">左からグループを選択してください</div>
 								<div class="card-meta">
@@ -335,6 +373,7 @@ html, body {
 							<%
 							} else if (snippets == null || snippets.isEmpty()) {
 							%>
+
 							<div class="card">
 								<div class="card-title">このグループにはスニペットがありません</div>
 								<div class="card-meta">
@@ -345,30 +384,35 @@ html, body {
 							<%
 							} else {
 							%>
+
 							<%
 							for (CodeSnippet s : snippets) {
 							%>
 							<div class="card">
 								<div class="card-title"><%=HtmlEscapeUtil.escapeAndNormalize(s.getTitle())%></div>
+
 								<div class="card-meta">
 									<span>ID:<%=s.getId()%></span> <span>更新:<%=(s.getUpdatedAt() == null ? "-" : s.getUpdatedAt())%></span>
 									<span>状態:<%=s.isDeleted() ? "削除済" : "有効"%></span>
 								</div>
 
-								<div class="card-actions">
-									<button>表示</button>
-									<button>編集</button>
+								<div class="card-actions snippet-actions">
+									<button class="btn btn--secondary btn--sm" type="button">表示</button>
+									<button class="btn btn--secondary btn--sm" type="button">編集</button>
 
 									<%
 									if (s.isDeleted()) {
 									%>
-									<button>復元</button>
-									<button>完全削除</button>
+									<!-- ★復元：snippetId を data 属性で埋める -->
+									<button class="btn btn--ghost btn--sm btn-restore-snippet"
+										type="button" data-snippet-id="<%=s.getId()%>">復元</button>
+
+									<button class="btn btn--danger btn--sm" type="button">完全削除</button>
 									<%
 									} else {
 									%>
-									<button>削除</button>
-									<button>完全削除</button>
+									<button class="btn btn--danger btn--sm" type="button">削除</button>
+									<button class="btn btn--danger btn--sm" type="button">完全削除</button>
 									<%
 									}
 									%>
@@ -377,12 +421,12 @@ html, body {
 							<%
 							}
 							%>
+
 							<%
 							}
 							%>
 						</div>
 					</div>
-
 
 				</div>
 			</section>
@@ -391,5 +435,55 @@ html, body {
 
 		<footer class="footer"> 表示件数: - / 最終更新: - </footer>
 	</div>
+
+	<!-- ===============================
+	     復元（論理削除→復元）
+	     POST /SnippetRestoreServlet へ snippetId を送る
+	=============================== -->
+	<script>
+	document.addEventListener("click", async (e) => {
+		  const btn = e.target.closest(".btn-restore-snippet");
+		  if (!btn) return;
+
+		  const snippetId = btn.dataset.snippetId;
+		  if (!snippetId) return;
+
+		  // 1. コンテキストパスを取得（もし空なら空文字に）
+		  let contextPath = document.body.dataset.contextPath || "";
+		  
+		  // 2. 末尾のスラッシュを調整してURLを組み立てる
+		  // contextPath が "/MyProject" なら "/MyProject/SnippetRestoreServlet"
+		  // contextPath が "" なら "/SnippetRestoreServlet" になるようにする
+		  if (contextPath === "/") contextPath = "";
+		  const url = contextPath + "/SnippetRestoreServlet";
+
+		  console.log("Request URL:", url); // デバッグ用にログ出し
+
+		  btn.disabled = true;
+
+		  try {
+		    const res = await fetch(url, {
+		      method: "POST",
+		      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+		      body: "snippetId=" + encodeURIComponent(snippetId)
+		    });
+
+		    if (!res.ok) {
+		      const text = await res.text();
+		      console.error("restore failed", res.status, text);
+		      alert(`復元失敗: ${res.status}`);
+		      btn.disabled = false;
+		      return;
+		    }
+
+		    location.reload();
+		  } catch (err) {
+		    console.error("Fetch error:", err);
+		    btn.disabled = false;
+		  }
+		});
+</script>
+
+
 </body>
 </html>
