@@ -28,12 +28,7 @@ if (includeDeleted == null)
 <meta charset="UTF-8">
 <title>コードスニペット一覧</title>
 
-<!-- 後で外部CSSに差し替えやすいように、ページ専用のclassで囲う -->
 <style>
-/* ===============================
-   ページ専用フック（最重要）
-   後で snippet-list.css に移すときはこのままコピペでOK
-=============================== */
 body.snippet-list-page {
 	margin: 0;
 	height: 100%;
@@ -46,7 +41,6 @@ body.snippet-list-page {
 	flex-direction: column;
 }
 
-/* header */
 .snippet-list-page .header {
 	padding: 10px 16px;
 	border-bottom: 1px solid #ddd;
@@ -60,7 +54,6 @@ body.snippet-list-page {
 	font-size: 16px;
 }
 
-/* toolbar */
 .snippet-list-page .toolbar {
 	padding: 10px 16px;
 	border-bottom: 1px solid #eee;
@@ -80,7 +73,6 @@ body.snippet-list-page {
 	padding: 4px 6px;
 }
 
-/* main layout */
 .snippet-list-page .main {
 	flex: 1;
 	min-height: 0;
@@ -88,7 +80,6 @@ body.snippet-list-page {
 	grid-template-columns: 260px 1fr;
 }
 
-/* sidebar */
 .snippet-list-page .sidebar {
 	border-right: 1px solid #eee;
 	display: flex;
@@ -137,7 +128,6 @@ body.snippet-list-page {
 	cursor: default;
 }
 
-/* content */
 .snippet-list-page .content {
 	display: flex;
 	flex-direction: column;
@@ -158,7 +148,6 @@ body.snippet-list-page {
 	overflow: auto;
 }
 
-/* section */
 .snippet-list-page .section {
 	margin-bottom: 18px;
 }
@@ -180,7 +169,6 @@ body.snippet-list-page {
 	opacity: .75;
 }
 
-/* cards */
 .snippet-list-page .cards {
 	margin-top: 10px;
 	display: grid;
@@ -213,7 +201,6 @@ body.snippet-list-page {
 	flex-wrap: wrap;
 }
 
-/* footer */
 .snippet-list-page .footer {
 	padding: 6px 12px;
 	border-top: 1px solid #eee;
@@ -221,7 +208,6 @@ body.snippet-list-page {
 	opacity: .7;
 }
 
-/* ちょい補助 */
 .snippet-list-page .muted {
 	font-size: 12px;
 	opacity: .7;
@@ -238,7 +224,6 @@ body.snippet-list-page {
 </style>
 </head>
 
-<!-- ★ contextPath を data 属性で埋める -->
 <body class="snippet-list-page"
 	data-context-path="<%=request.getContextPath()%>">
 	<div class="page">
@@ -271,7 +256,6 @@ body.snippet-list-page {
 
 		<main class="main">
 
-			<!-- 左：カテゴリ→グループ -->
 			<aside class="sidebar">
 				<div class="sidebar-header">グループ</div>
 
@@ -284,6 +268,7 @@ body.snippet-list-page {
 					<%
 					for (Category c : categories) {
 					%>
+
 					<div class="cat-title"><%=HtmlEscapeUtil.escapeAndNormalize(c.getTitle())%></div>
 
 					<%
@@ -307,6 +292,7 @@ body.snippet-list-page {
 					<%
 					}
 					%>
+
 					<%
 					}
 					%>
@@ -316,7 +302,6 @@ body.snippet-list-page {
 				</div>
 			</aside>
 
-			<!-- 右：一覧 -->
 			<section class="content">
 				<div class="content-header">
 					<div>
@@ -336,7 +321,8 @@ body.snippet-list-page {
 							%> <%=HtmlEscapeUtil.escapeAndNormalize(selectedGroup.getTitle())%>
 								(<%=(snippets == null ? 0 : snippets.size())%>) <%
  } else {
- %> グループ未選択 <%
+ %>
+								グループ未選択 <%
  }
  %>
 							</span>
@@ -352,7 +338,6 @@ body.snippet-list-page {
 							String gid = selectedGroupId.isEmpty() ? "" : ("?groupId=" + selectedGroupId);
 							String on = selectedGroupId.isEmpty() ? "" : ("?groupId=" + selectedGroupId + "&includeDeleted=1");
 							%>
-
 							<a class="link" href="<%=base + gid%>">削除済みを含めない</a>
 							&nbsp;|&nbsp; <a class="link" href="<%=base + on%>">削除済みも含める</a>
 							<%=includeDeleted ? "（ON）" : "（OFF）"%>
@@ -403,25 +388,16 @@ body.snippet-list-page {
 									<%
 									if (s.isDeleted()) {
 									%>
-									<!-- ★復元：snippetId を data 属性で埋める -->
 									<button class="btn btn--ghost btn--sm btn-restore-snippet"
 										type="button" data-snippet-id="<%=s.getId()%>">復元</button>
 
-									<button class="btn btn--danger btn--sm" type="button">完全削除</button>
+									<button class="btn btn--danger btn--sm btn-hard-delete-snippet"
+										type="button" data-snippet-id="<%=s.getId()%>">完全削除</button>
 									<%
 									} else {
 									%>
-									<%
-									if (!s.isDeleted()) {
-									%>
 									<button class="btn btn--danger btn--sm btn-delete-snippet"
 										type="button" data-snippet-id="<%=s.getId()%>">削除</button>
-
-									<%
-									}
-									%>
-
-									<button class="btn btn--danger btn--sm" type="button">完全削除</button>
 									<%
 									}
 									%>
@@ -445,28 +421,31 @@ body.snippet-list-page {
 		<footer class="footer"> 表示件数: - / 最終更新: - </footer>
 	</div>
 
-	<!-- ===============================
-	     復元（論理削除→復元）
-	     POST /SnippetRestoreServlet へ snippetId を送る
-	=============================== -->
 	<script>
 document.addEventListener("click", async (e) => {
   const restoreBtn = e.target.closest(".btn-restore-snippet");
   const deleteBtn  = e.target.closest(".btn-delete-snippet");
-  if (!restoreBtn && !deleteBtn) return;
+  const hardBtn    = e.target.closest(".btn-hard-delete-snippet");
 
-  const btn = restoreBtn || deleteBtn;
+  if (!restoreBtn && !deleteBtn && !hardBtn) return;
+
+  const btn = restoreBtn || deleteBtn || hardBtn;
   const snippetId = btn.dataset.snippetId;
   if (!snippetId) return;
 
-  // contextPath を安全に組み立て
   let contextPath = document.body.dataset.contextPath || "";
   if (contextPath === "/") contextPath = "";
 
-  // 復元 / 削除 でURL切替
   const url = restoreBtn
     ? (contextPath + "/SnippetRestoreServlet")
-    : (contextPath + "/SnippetDeleteServlet");
+    : deleteBtn
+      ? (contextPath + "/SnippetDeleteServlet")
+      : (contextPath + "/SnippetHardDeleteServlet");
+
+  // 完全削除だけは誤爆防止で confirm 推奨
+  if (hardBtn) {
+    if (!confirm("このスニペットを完全削除しますか？（元に戻せません）")) return;
+  }
 
   btn.disabled = true;
 
@@ -477,16 +456,14 @@ document.addEventListener("click", async (e) => {
       body: "snippetId=" + encodeURIComponent(snippetId)
     });
 
-    // 失敗時は中身もログへ（TomcatのHTMLが返ってきてもOK）
     if (!res.ok) {
       const text = await res.text().catch(() => "");
       console.error("request failed", { url, status: res.status, text });
-      alert(`${restoreBtn ? "復元" : "削除"}失敗: ${res.status}`);
+      alert(`${restoreBtn ? "復元" : deleteBtn ? "削除" : "完全削除"}失敗: ${res.status}`);
       btn.disabled = false;
       return;
     }
 
-    // 成功：復元(200) / 削除(204) どっちでもOK
     location.reload();
 
   } catch (err) {
@@ -495,7 +472,7 @@ document.addEventListener("click", async (e) => {
     btn.disabled = false;
   }
 });
-</script>
+	</script>
 
 </body>
 </html>

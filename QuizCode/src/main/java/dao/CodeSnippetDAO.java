@@ -36,7 +36,6 @@ public class CodeSnippetDAO {
 	private List<CodeSnippet> findByGroupIdInternal(int groupId, boolean includeDeleted) throws SQLException {
 		List<CodeSnippet> list = new ArrayList<>();
 
-		// sort_order を必ずSELECT（mapRowが読むため）
 		String sql = """
 					SELECT id, group_id, title, code, deleted, created_at, updated_at, sort_order
 					  FROM code_snippets
@@ -167,6 +166,29 @@ public class CodeSnippetDAO {
 				PreparedStatement ps = conn.prepareStatement(sql)) {
 
 			ps.setInt(1, groupId);
+			return ps.executeUpdate();
+		}
+	}
+
+	/* =========================
+	 * 完全削除（物理削除）
+	 * ========================= */
+
+	/**
+	 * スニペット完全削除（削除済=TRUE のものだけ消す：誤爆防止）
+	 * @return 削除件数（0なら「存在しない」or「まだ削除済ではない」）
+	 */
+	public int hardDelete(int snippetId) throws SQLException {
+		String sql = """
+					DELETE FROM code_snippets
+					 WHERE id = ?
+					   AND deleted = TRUE
+				""";
+
+		try (Connection conn = DbUtil.getConnection();
+				PreparedStatement ps = conn.prepareStatement(sql)) {
+
+			ps.setInt(1, snippetId);
 			return ps.executeUpdate();
 		}
 	}
