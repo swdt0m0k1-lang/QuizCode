@@ -13,6 +13,8 @@ import dao.CodeSnippetDAO;
 
 /**
  * スニペット論理削除 Servlet
+ * POST /SnippetDeleteServlet
+ * param: snippetId
  */
 @WebServlet("/SnippetDeleteServlet")
 public class SnippetDeleteServlet extends HttpServlet {
@@ -21,32 +23,34 @@ public class SnippetDeleteServlet extends HttpServlet {
 	protected void doPost(HttpServletRequest request, HttpServletResponse response)
 			throws ServletException, IOException {
 
-		String idParam = request.getParameter("snippetId");
+		String idStr = request.getParameter("snippetId");
 
-		if (idParam == null || idParam.isBlank()) {
+		if (idStr == null || idStr.isBlank()) {
 			response.sendError(HttpServletResponse.SC_BAD_REQUEST, "snippetId required");
 			return;
 		}
 
 		try {
-			int snippetId = Integer.parseInt(idParam);
+			int snippetId = Integer.parseInt(idStr);
 
 			CodeSnippetDAO dao = new CodeSnippetDAO();
 			int updated = dao.logicalDelete(snippetId);
 
 			if (updated == 0) {
-				// 対象なし or 既に削除済
-				response.sendError(HttpServletResponse.SC_NOT_FOUND);
+				// 存在しない or すでに削除済
+				response.sendError(HttpServletResponse.SC_NOT_FOUND, "snippet not found or already deleted");
 				return;
 			}
 
-			response.setStatus(HttpServletResponse.SC_NO_CONTENT); // 204
+			// 成功：204 No Content（bodyなし）
+			response.setStatus(HttpServletResponse.SC_NO_CONTENT);
 
 		} catch (NumberFormatException e) {
 			response.sendError(HttpServletResponse.SC_BAD_REQUEST, "invalid snippetId");
 
 		} catch (SQLException e) {
-			throw new ServletException(e);
+			// restore と同じ流儀：ServletException に包んでメッセージを付ける
+			throw new ServletException("スニペットの削除に失敗しました", e);
 		}
 	}
 }

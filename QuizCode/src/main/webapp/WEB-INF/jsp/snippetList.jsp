@@ -411,7 +411,16 @@ body.snippet-list-page {
 									<%
 									} else {
 									%>
-									<button class="btn btn--danger btn--sm" type="button">削除</button>
+									<%
+									if (!s.isDeleted()) {
+									%>
+									<button class="btn btn--danger btn--sm btn-delete-snippet"
+										type="button" data-snippet-id="<%=s.getId()%>">削除</button>
+
+									<%
+									}
+									%>
+
 									<button class="btn btn--danger btn--sm" type="button">完全削除</button>
 									<%
 									}
@@ -441,49 +450,52 @@ body.snippet-list-page {
 	     POST /SnippetRestoreServlet へ snippetId を送る
 	=============================== -->
 	<script>
-	document.addEventListener("click", async (e) => {
-		  const btn = e.target.closest(".btn-restore-snippet");
-		  if (!btn) return;
+document.addEventListener("click", async (e) => {
+  const restoreBtn = e.target.closest(".btn-restore-snippet");
+  const deleteBtn  = e.target.closest(".btn-delete-snippet");
+  if (!restoreBtn && !deleteBtn) return;
 
-		  const snippetId = btn.dataset.snippetId;
-		  if (!snippetId) return;
+  const btn = restoreBtn || deleteBtn;
+  const snippetId = btn.dataset.snippetId;
+  if (!snippetId) return;
 
-		  // 1. コンテキストパスを取得（もし空なら空文字に）
-		  let contextPath = document.body.dataset.contextPath || "";
-		  
-		  // 2. 末尾のスラッシュを調整してURLを組み立てる
-		  // contextPath が "/MyProject" なら "/MyProject/SnippetRestoreServlet"
-		  // contextPath が "" なら "/SnippetRestoreServlet" になるようにする
-		  if (contextPath === "/") contextPath = "";
-		  const url = contextPath + "/SnippetRestoreServlet";
+  // contextPath を安全に組み立て
+  let contextPath = document.body.dataset.contextPath || "";
+  if (contextPath === "/") contextPath = "";
 
-		  console.log("Request URL:", url); // デバッグ用にログ出し
+  // 復元 / 削除 でURL切替
+  const url = restoreBtn
+    ? (contextPath + "/SnippetRestoreServlet")
+    : (contextPath + "/SnippetDeleteServlet");
 
-		  btn.disabled = true;
+  btn.disabled = true;
 
-		  try {
-		    const res = await fetch(url, {
-		      method: "POST",
-		      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-		      body: "snippetId=" + encodeURIComponent(snippetId)
-		    });
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: "snippetId=" + encodeURIComponent(snippetId)
+    });
 
-		    if (!res.ok) {
-		      const text = await res.text();
-		      console.error("restore failed", res.status, text);
-		      alert(`復元失敗: ${res.status}`);
-		      btn.disabled = false;
-		      return;
-		    }
+    // 失敗時は中身もログへ（TomcatのHTMLが返ってきてもOK）
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      console.error("request failed", { url, status: res.status, text });
+      alert(`${restoreBtn ? "復元" : "削除"}失敗: ${res.status}`);
+      btn.disabled = false;
+      return;
+    }
 
-		    location.reload();
-		  } catch (err) {
-		    console.error("Fetch error:", err);
-		    btn.disabled = false;
-		  }
-		});
+    // 成功：復元(200) / 削除(204) どっちでもOK
+    location.reload();
+
+  } catch (err) {
+    console.error("Fetch error:", err);
+    alert("通信に失敗しました");
+    btn.disabled = false;
+  }
+});
 </script>
-
 
 </body>
 </html>
