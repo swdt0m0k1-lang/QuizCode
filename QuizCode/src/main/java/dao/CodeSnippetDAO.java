@@ -27,15 +27,21 @@ public class CodeSnippetDAO {
 		return findByGroupId(groupId, true);
 	}
 
-	/** 共通取得メソッド */
-	private List<CodeSnippet> findByGroupId(int groupId, boolean includeDeleted) throws SQLException {
+	/** ★追加：Servlet側でincludeDeletedを直接渡したいとき用 */
+	public List<CodeSnippet> findByGroupId(int groupId, boolean includeDeleted) throws SQLException {
+		return findByGroupIdInternal(groupId, includeDeleted);
+	}
+
+	/** 共通取得（内部） */
+	private List<CodeSnippet> findByGroupIdInternal(int groupId, boolean includeDeleted) throws SQLException {
 		List<CodeSnippet> list = new ArrayList<>();
 
-		// ★ sort_order を必ずSELECTする（mapRowが読むため）
-		String sql = "SELECT id, group_id, title, code, deleted, created_at, updated_at, sort_order "
-				+ "FROM code_snippets "
-				+ "WHERE group_id = ?"
-				+ (includeDeleted ? "" : " AND deleted = FALSE")
+		// sort_order を必ずSELECT（mapRowが読むため）
+		String sql = """
+					SELECT id, group_id, title, code, deleted, created_at, updated_at, sort_order
+					  FROM code_snippets
+					 WHERE group_id = ?
+				""" + (includeDeleted ? "" : " AND deleted = FALSE")
 				+ " ORDER BY COALESCE(sort_order, id), id";
 
 		try (Connection conn = DbUtil.getConnection();
@@ -54,13 +60,17 @@ public class CodeSnippetDAO {
 
 	/** ID指定で取得（削除済含む） */
 	public CodeSnippet findById(int id) throws SQLException {
-		String sql = "SELECT id, group_id, title, code, deleted, created_at, updated_at, sort_order "
-				+ "FROM code_snippets WHERE id = ?";
+		String sql = """
+					SELECT id, group_id, title, code, deleted, created_at, updated_at, sort_order
+					  FROM code_snippets
+					 WHERE id = ?
+				""";
 
 		try (Connection conn = DbUtil.getConnection();
 				PreparedStatement ps = conn.prepareStatement(sql)) {
 
 			ps.setInt(1, id);
+
 			try (ResultSet rs = ps.executeQuery()) {
 				if (rs.next()) {
 					return mapRow(rs);
@@ -78,11 +88,11 @@ public class CodeSnippetDAO {
 	public void insert(CodeSnippet snippet) throws SQLException {
 
 		String sql = """
-				INSERT INTO CODE_SNIPPETS
-				  (GROUP_ID, TITLE, CODE, DELETED, CREATED_AT, UPDATED_AT, SORT_ORDER)
-				VALUES
-				  (?, ?, ?, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP,
-				   COALESCE((SELECT MAX(SORT_ORDER) FROM CODE_SNIPPETS WHERE GROUP_ID = ?), 0) + 1)
+					INSERT INTO code_snippets
+					  (group_id, title, code, deleted, created_at, updated_at, sort_order)
+					VALUES
+					  (?, ?, ?, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP,
+					   COALESCE((SELECT MAX(sort_order) FROM code_snippets WHERE group_id = ?), 0) + 1)
 				""";
 
 		try (Connection conn = DbUtil.getConnection();
@@ -104,14 +114,18 @@ public class CodeSnippetDAO {
 	}
 
 	/* =========================
-	 * 論理削除
+	 * 論理削除 / 復元
 	 * ========================= */
 
 	/** スニペット論理削除 */
 	public int logicalDelete(int snippetId) throws SQLException {
-		String sql = "UPDATE code_snippets "
-				+ "SET deleted = TRUE, updated_at = CURRENT_TIMESTAMP "
-				+ "WHERE id = ? AND deleted = FALSE";
+		String sql = """
+					UPDATE code_snippets
+					   SET deleted = TRUE,
+					       updated_at = CURRENT_TIMESTAMP
+					 WHERE id = ?
+					   AND deleted = FALSE
+				""";
 
 		try (Connection conn = DbUtil.getConnection();
 				PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -121,34 +135,34 @@ public class CodeSnippetDAO {
 		}
 	}
 
-	public void restore(int snippetId) {
+	/** ★復元（RuntimeExceptionにせず throws SQLException に統一） */
+	public int restore(int snippetId) throws SQLException {
 		String sql = """
-				    UPDATE CODE_SNIPPETS
-				       SET DELETED = FALSE,
-				           UPDATED_AT = CURRENT_TIMESTAMP
-				     WHERE ID = ?
+					UPDATE code_snippets
+					   SET deleted = FALSE,
+					       updated_at = CURRENT_TIMESTAMP
+					 WHERE id = ?
+					   AND deleted = TRUE
 				""";
 
-		try (Connection con = DbUtil.getConnection();
-				PreparedStatement ps = con.prepareStatement(sql)) {
+		try (Connection conn = DbUtil.getConnection();
+				PreparedStatement ps = conn.prepareStatement(sql)) {
 
 			ps.setInt(1, snippetId);
-			ps.executeUpdate();
-
-		} catch (SQLException e) {
-			throw new RuntimeException(e);
+			return ps.executeUpdate();
 		}
 	}
 
-	// コードグループの一括削除 (論理)
+	/** グループ内スニペット一括論理削除 */
 	public int logicalDeleteByGroupId(int groupId) throws SQLException {
 		String sql = """
-					UPDATE CODE_SNIPPETS
-					   SET DELETED = TRUE,
-					       UPDATED_AT = CURRENT_TIMESTAMP
-					 WHERE GROUP_ID = ?
-					   AND DELETED = FALSE
+					UPDATE code_snippets
+					   SET deleted = TRUE,
+					       updated_at = CURRENT_TIMESTAMP
+					 WHERE group_id = ?
+					   AND deleted = FALSE
 				""";
+
 		try (Connection conn = DbUtil.getConnection();
 				PreparedStatement ps = conn.prepareStatement(sql)) {
 
@@ -157,15 +171,19 @@ public class CodeSnippetDAO {
 		}
 	}
 
-	// スニペットの編集（削除済みは更新しない + UPDATED_AT更新）
-	public int updateSnippet(int id, String title, String code) {
+	/* =========================
+	 * 更新系
+	 * ========================= */
+
+	/** ★スニペット編集（削除済みは更新しない + UPDATED_AT更新） */
+	public int updateSnippet(int id, String title, String code) throws SQLException {
 		String sql = """
-					UPDATE CODE_SNIPPETS
-					   SET TITLE = ?,
-					       CODE = ?,
-					       UPDATED_AT = CURRENT_TIMESTAMP
-					 WHERE ID = ?
-					   AND DELETED = FALSE
+					UPDATE code_snippets
+					   SET title = ?,
+					       code = ?,
+					       updated_at = CURRENT_TIMESTAMP
+					 WHERE id = ?
+					   AND deleted = FALSE
 				""";
 
 		try (Connection conn = DbUtil.getConnection();
@@ -176,19 +194,21 @@ public class CodeSnippetDAO {
 			ps.setInt(3, id);
 
 			return ps.executeUpdate();
-		} catch (SQLException e) {
-			throw new RuntimeException(e);
 		}
 	}
 
-	// スニペット並び替え（同一グループ内）
+	/** スニペット並び替え（同一グループ内） */
 	public void updateSortOrders(int groupId, List<Integer> idsInOrder) throws SQLException {
 		if (idsInOrder == null || idsInOrder.isEmpty())
 			return;
 
-		String sql = "UPDATE CODE_SNIPPETS "
-				+ "SET sort_order = ?, updated_at = CURRENT_TIMESTAMP "
-				+ "WHERE id = ? AND group_id = ?";
+		String sql = """
+					UPDATE code_snippets
+					   SET sort_order = ?,
+					       updated_at = CURRENT_TIMESTAMP
+					 WHERE id = ?
+					   AND group_id = ?
+				""";
 
 		try (Connection conn = DbUtil.getConnection();
 				PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -222,7 +242,7 @@ public class CodeSnippetDAO {
 	private CodeSnippet mapRow(ResultSet rs) throws SQLException {
 		int sortOrder = rs.getInt("sort_order");
 		if (rs.wasNull())
-			sortOrder = 0; // NULLなら0に寄せる（運用次第で 9999 とかでもOK）
+			sortOrder = 0;
 
 		return new CodeSnippet(
 				rs.getInt("id"),

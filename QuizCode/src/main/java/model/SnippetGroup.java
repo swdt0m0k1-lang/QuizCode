@@ -7,6 +7,7 @@ public class SnippetGroup {
 	private String title; // グループタイトル
 	private boolean deleted; // 論理削除フラグ
 	private Timestamp createdAt; // 作成日時
+	private int categoryId; //カテゴリID
 
 	public SnippetGroup(int id, String title, boolean deleted, Timestamp createdAt) {
 		this.id = id;
@@ -45,5 +46,13 @@ public class SnippetGroup {
 
 	public void setCreatedAt(Timestamp createdAt) {
 		this.createdAt = createdAt;
+	}
+
+	public int getCategoryId() {
+		return categoryId;
+	}
+
+	public void setCategoryId(int categoryId) {
+		this.categoryId = categoryId;
 	}
 }
