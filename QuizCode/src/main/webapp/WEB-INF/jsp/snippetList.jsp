@@ -36,6 +36,10 @@ boolean trashMode = (selectedGroup != null && selectedGroup.isDeleted());
 <meta charset="UTF-8">
 <title>コードスニペット一覧</title>
 
+<script defer
+	src="${pageContext.request.contextPath}/js/snippet-list.js"></script>
+
+
 <link rel="stylesheet"
 	href="${pageContext.request.contextPath}/css/layout-all.css">
 <link rel="stylesheet"
@@ -43,6 +47,19 @@ boolean trashMode = (selectedGroup != null && selectedGroup.isDeleted());
 <link rel="stylesheet"
 	href="${pageContext.request.contextPath}/css/snippet-list.css">
 
+<style>
+.group .group-id {
+	display: inline-block;
+	min-width: 48px; /* 桁が揃う */
+	font-size: 14px;
+	opacity: .75;
+}
+
+.group .group-title {
+	flex: 1;
+	min-width: 0;
+}
+</style>
 
 </head>
 
@@ -103,9 +120,11 @@ boolean trashMode = (selectedGroup != null && selectedGroup.isDeleted());
 						%>
 						<a class="group <%=active%>"
 							href="<%=request.getContextPath()%>/snippetList?groupId=<%=g.getId()%>">
-							<span><%=HtmlEscapeUtil.escapeAndNormalize(g.getTitle())%></span>
+							<span class="group-id">#<%=g.getId()%></span> <span
+							class="group-title"><%=HtmlEscapeUtil.escapeAndNormalize(g.getTitle())%></span>
 							<span>(-)</span>
 						</a>
+
 						<%
 						}
 						} else {
@@ -133,9 +152,11 @@ boolean trashMode = (selectedGroup != null && selectedGroup.isDeleted());
 							%>
 							<a class="group <%=active%>"
 								href="<%=request.getContextPath()%>/snippetList?groupId=<%=g.getId()%>">
-								<span><%=HtmlEscapeUtil.escapeAndNormalize(g.getTitle())%></span>
+								<span class="group-id">#<%=g.getId()%></span> <span
+								class="group-title"><%=HtmlEscapeUtil.escapeAndNormalize(g.getTitle())%></span>
 								<span>(T)</span>
 							</a>
+
 							<%
 							}
 							} else {
@@ -370,445 +391,7 @@ boolean trashMode = (selectedGroup != null && selectedGroup.isDeleted());
 		<footer class="footer"> 表示件数: - / 最終更新: - </footer>
 	</div>
 
-	<script>
-// ==================================================
-// 0) 小物
-// ==================================================
-function getCtxPath() {
-  let p = document.body.dataset.contextPath || "";
-  if (p === "/") p = "";
-  return p;
-}
-function sleep(ms) {
-  return new Promise((r) => setTimeout(r, ms));
-}
-function pad2(n){ return String(n).padStart(2, "0"); }
-function nowStamp() {
-  const d = new Date();
-  return (
-    d.getFullYear() + "-" +
-    pad2(d.getMonth() + 1) + "-" +
-    pad2(d.getDate()) + " " +
-    pad2(d.getHours()) + ":" +
-    pad2(d.getMinutes()) + ":" +
-    pad2(d.getSeconds())
-  );
-}
-function extractUpdatedAt(latest) {
-  if (!latest) return null;
-  const cand =
-    latest.updatedAt ??
-    latest.updated_at ??
-    latest.UPDATED_AT ??
-    latest.updated ??
-    latest.updatedTime ??
-    latest.updated_time ??
-    null;
 
-  if (!cand) return null;
-  return String(cand);
-}
-function findCardBySnippetId(id) {
-  return document
-    .querySelector('.btn-edit-snippet[data-snippet-id="' + id + '"]')
-    ?.closest(".card");
-}
-function updateCardUI(id, title, code, updatedAt) {
-  const card = findCardBySnippetId(id);
-  if (!card) return;
-
-  const titleEl = card.querySelector(".card-title");
-  if (titleEl) titleEl.textContent = title || "(無題)";
-
-  const updatedEl = document.querySelector(
-    '.snippet-updated-at[data-snippet-id="' + id + '"]'
-  );
-  if (updatedEl) updatedEl.textContent = updatedAt || "-";
-
-  const preview = card.querySelector('.snippet-preview[data-snippet-id="' + id + '"]');
-  if (preview && !preview.hidden) {
-    preview.textContent = code || "";
-    preview.dataset.loaded = "1";
-  }
-}
-
-// ==================================================
-// 1) クリックイベント（削除/復元/完全削除/グループ操作/表示/編集起動）
-// ==================================================
-document.addEventListener("click", async (e) => {
-  const contextPath = getCtxPath();
-
-  // 1) スニペット個別（復元 / 論理削除 / 完全削除）
-  const restoreSnippetBtn = e.target.closest(".btn-restore-snippet");
-  const deleteSnippetBtn  = e.target.closest(".btn-delete-snippet");
-  const hardSnippetBtn    = e.target.closest(".btn-hard-delete-snippet");
-
-  if (restoreSnippetBtn || deleteSnippetBtn || hardSnippetBtn) {
-    const btn = restoreSnippetBtn || deleteSnippetBtn || hardSnippetBtn;
-    const snippetId = btn.dataset.snippetId;
-    if (!snippetId) return;
-
-    btn.disabled = true;
-
-    try {
-      // A) 完全削除
-      if (hardSnippetBtn) {
-        if (!confirm("このスニペットを完全削除しますか？（元に戻せません）")) {
-          btn.disabled = false;
-          return;
-        }
-        const res = await fetch(contextPath + "/SnippetHardDeleteServlet", {
-          method: "POST",
-          headers: { "Content-Type": "application/x-www-form-urlencoded" },
-          body: "snippetId=" + encodeURIComponent(snippetId)
-        });
-        if (!res.ok) {
-          alert(`完全削除失敗: ${res.status}`);
-          btn.disabled = false;
-          return;
-        }
-        location.reload();
-        return;
-      }
-
-      // B) 復元
-      if (restoreSnippetBtn) {
-        const res = await fetch(contextPath + "/SnippetRestoreServlet", {
-          method: "POST",
-          headers: { "Content-Type": "application/x-www-form-urlencoded" },
-          body: "snippetId=" + encodeURIComponent(snippetId)
-        });
-        if (!res.ok) {
-          alert(`復元失敗: ${res.status}`);
-          btn.disabled = false;
-          return;
-        }
-        location.reload();
-        return;
-      }
-
-      // C) 論理削除（2段階）
-      if (deleteSnippetBtn) {
-        const res = await fetch(contextPath + "/SnippetDeleteServlet", {
-          method: "POST",
-          headers: { "Content-Type": "application/x-www-form-urlencoded" },
-          body: "snippetId=" + encodeURIComponent(snippetId)
-        });
-
-        if (!res.ok) {
-          alert(`削除失敗: ${res.status}`);
-          btn.disabled = false;
-          return;
-        }
-
-        let data = null;
-        try { data = await res.json(); }
-        catch { location.reload(); return; }
-
-        if (data && data.needsConfirm) {
-          const ok = confirm(
-            "このグループ内の有効スニペットが0件になります。\n" +
-            "グループをゴミ箱へ移動しますか？"
-          );
-          if (!ok) { btn.disabled = false; return; }
-
-          const res2 = await fetch(contextPath + "/SnippetDeleteServlet", {
-            method: "POST",
-            headers: { "Content-Type": "application/x-www-form-urlencoded" },
-            body:
-              "snippetId=" + encodeURIComponent(snippetId) +
-              "&confirmLast=1&moveGroup=1"
-          });
-
-          if (!res2.ok) {
-            alert("削除確定に失敗しました: " + res2.status);
-            btn.disabled = false;
-            return;
-          }
-          location.reload();
-          return;
-        }
-
-        location.reload();
-        return;
-      }
-
-    } catch (err) {
-      console.error(err);
-      alert("通信に失敗しました");
-      btn.disabled = false;
-      return;
-    }
-  }
-
-  // 2) グループ：もとに戻す / 全完全削除
-  const restoreAllBtn = e.target.closest(".btn-restore-all");
-  const hardDeleteAllBtn = e.target.closest(".btn-hard-delete-all");
-  if (restoreAllBtn || hardDeleteAllBtn) {
-    const btn = restoreAllBtn || hardDeleteAllBtn;
-    const groupId = btn.dataset.groupId;
-    if (!groupId) return;
-
-    const url = restoreAllBtn
-      ? (contextPath + "/SnippetRestoreAllServlet")
-      : (contextPath + "/SnippetHardDeleteAllServlet");
-
-    if (hardDeleteAllBtn) {
-      if (!confirm("このグループの削除済スニペットを全て完全削除しますか？（元に戻せません）")) return;
-    }
-
-    btn.disabled = true;
-
-    try {
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: "groupId=" + encodeURIComponent(groupId)
-      });
-      if (!res.ok) {
-        alert(`一括処理失敗: ${res.status}`);
-        btn.disabled = false;
-        return;
-      }
-      location.reload();
-      return;
-    } catch (err) {
-      console.error(err);
-      alert("通信に失敗しました");
-      btn.disabled = false;
-      return;
-    }
-  }
-
-  // 3) グループ：ゴミ箱へ移動
-  const groupTrashMoveBtn = e.target.closest(".btn-delete-group");
-  if (groupTrashMoveBtn) {
-    const groupId = groupTrashMoveBtn.dataset.groupId;
-    if (!groupId) return;
-    if (!confirm(`グループID ${groupId} をゴミ箱へ移動しますか？`)) return;
-
-    groupTrashMoveBtn.disabled = true;
-    try {
-      const res = await fetch(contextPath + "/SnippetGroupDeleteServlet", {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: "groupId=" + encodeURIComponent(groupId)
-      });
-      if (!res.ok) {
-        alert(`ゴミ箱移動に失敗: ${res.status}`);
-        groupTrashMoveBtn.disabled = false;
-        return;
-      }
-      location.reload();
-      return;
-    } catch (err) {
-      console.error(err);
-      alert("通信に失敗しました");
-      groupTrashMoveBtn.disabled = false;
-      return;
-    }
-  }
-
-  // 4) 編集起動 / 表示
-  const showBtn = e.target.closest(".btn-show-snippet");
-  const editBtn = e.target.closest(".btn-edit-snippet");
-
-  // A) 編集起動
-  if (editBtn) {
-    const snippetId = editBtn.dataset.snippetId;
-    if (!snippetId) return;
-
-    const panel   = document.getElementById("inline-editor");
-    const hidId   = document.getElementById("inline-snippet-id");
-    const hidGid  = document.getElementById("inline-group-id");
-    const hidGttl = document.getElementById("inline-group-title");
-
-    const t  = document.getElementById("inline-title");
-    const c  = document.getElementById("inline-code");
-    const ot = document.getElementById("inline-orig-title");
-    const oc = document.getElementById("inline-orig-code");
-    if (!panel || !hidId || !t || !c || !ot || !oc) return;
-
-    if (hidGid)  hidGid.value  = document.body.dataset.selectedGroupId || "";
-    if (hidGttl) hidGttl.value = document.body.dataset.selectedGroupTitle || "";
-
-    panel.hidden = false;
-    panel.scrollIntoView({ behavior: "smooth", block: "start" });
-
-    try {
-      const res = await fetch(
-        contextPath + "/snippetView?snippetId=" + encodeURIComponent(snippetId) + "&includeDeleted=1",
-        { cache: "no-store" }
-      );
-      if (!res.ok) { alert("読み込み失敗: " + res.status); return; }
-
-      const data = await res.json();
-      hidId.value = String(data.id || snippetId);
-
-      ot.value = data.title || "";
-      oc.value = data.code || "";
-      t.value  = data.title || "";
-      c.value  = data.code || "";
-      t.focus();
-    } catch (err) {
-      console.error(err);
-      alert("通信に失敗しました");
-    }
-    return;
-  }
-
-  // B) 表示
-  if (showBtn) {
-    const snippetId = showBtn.dataset.snippetId;
-    if (!snippetId) return;
-
-    const card = showBtn.closest(".card");
-    const box = card?.querySelector('.snippet-preview[data-snippet-id="' + snippetId + '"]');
-    if (!box) return;
-
-    if (!box.hidden) {
-      box.hidden = true;
-      showBtn.classList.remove("is-open");
-      showBtn.textContent = "表示";
-      return;
-    }
-
-    box.hidden = false;
-    showBtn.classList.add("is-open");
-    showBtn.textContent = "閉じる";
-
-    if (box.dataset.loaded === "1") return;
-
-    const includeDeleted = (document.body.dataset.includeDeleted === "1") ? "1" : "0";
-
-    try {
-      const res = await fetch(
-        contextPath + "/snippetView?snippetId=" + encodeURIComponent(snippetId)
-        + "&includeDeleted=" + includeDeleted,
-        { cache: "no-store" }
-      );
-      if (!res.ok) { box.textContent = "表示に失敗しました: " + res.status; return; }
-      const data = await res.json();
-      box.textContent = data.code || "";
-      box.dataset.loaded = "1";
-    } catch (err) {
-      console.error(err);
-      box.textContent = "通信に失敗しました";
-    }
-    return;
-  }
-});
-
-// ==================================================
-// 5) インライン編集：保存/キャンセル
-// ==================================================
-(() => {
-  const panel = document.getElementById("inline-editor");
-  if (!panel) return;
-
-  const ctx = getCtxPath();
-
-  const btnSave   = document.getElementById("btn-inline-save");
-  const btnCancel = document.getElementById("btn-inline-cancel");
-
-  const hidId   = document.getElementById("inline-snippet-id");
-  const hidGid  = document.getElementById("inline-group-id");
-  const hidGttl = document.getElementById("inline-group-title");
-
-  const t  = document.getElementById("inline-title");
-  const c  = document.getElementById("inline-code");
-  const ot = document.getElementById("inline-orig-title");
-  const oc = document.getElementById("inline-orig-code");
-
-  if (!btnSave || !btnCancel || !hidId || !t || !c || !ot || !oc) return;
-
-  function closePanel(clear = true) {
-    panel.hidden = true;
-    if (clear) {
-      hidId.value = "";
-      if (hidGid)  hidGid.value = "";
-      if (hidGttl) hidGttl.value = "";
-      t.value = "";
-      c.value = "";
-      ot.value = "";
-      oc.value = "";
-    }
-  }
-
-  btnCancel.addEventListener("click", () => closePanel(true));
-
-  btnSave.addEventListener("click", async () => {
-    const id = (hidId.value || "").trim();
-    if (!id) { alert("編集対象がありません"); return; }
-
-    const gid    = (hidGid?.value || "").trim();
-    const gtitle = (hidGttl?.value || "").trim();
-
-    btnSave.disabled = true;
-
-    try {
-      // ① まずUIを“仮で”更新（気持ちよさ優先）
-      updateCardUI(id, t.value || "(無題)", c.value || "", nowStamp());
-
-      // ② 更新（redirectでもOK）
-      const res = await fetch(ctx + "/SnippetUpdateServlet", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded",
-          "X-Requested-With": "XMLHttpRequest"
-        },
-        body:
-          "editSnippetId=" + encodeURIComponent(id) +
-          "&editGroupId=" + encodeURIComponent(gid) +
-          "&groupTitle=" + encodeURIComponent(gtitle) +
-          "&title=" + encodeURIComponent(t.value || "") +
-          "&code=" + encodeURIComponent(c.value || "")
-      });
-
-      if (!res.ok) {
-        const text = await res.text().catch(() => "");
-        console.error("update failed", res.status, text);
-        alert("更新失敗: " + res.status);
-        return;
-      }
-
-      // ③ DBの値を取りに行く（updatedAt が返る前提）
-      await sleep(200);
-
-      const url = ctx + "/snippetView?snippetId=" + encodeURIComponent(id) + "&includeDeleted=1";
-      let latest = null;
-
-      try {
-        const r2 = await fetch(url, { cache: "no-store" });
-        if (r2.ok) latest = await r2.json();
-      } catch (err) {
-        console.warn("latest fetch failed", err);
-      }
-
-      // ④ 確定反映（取れたらDBで確定、取れなければ仮のまま）
-      if (latest) {
-        const updatedAt = extractUpdatedAt(latest) || nowStamp();
-        updateCardUI(id, latest.title, latest.code, updatedAt);
-        ot.value = latest.title || "";
-        oc.value = latest.code || "";
-      } else {
-        // フォールバック：入力値で右側だけは揃える
-        ot.value = t.value || "";
-        oc.value = c.value || "";
-      }
-
-      // ⑤ 成功したら閉じる（ここが気持ちいい）
-      closePanel(true);
-
-    } catch (err) {
-      console.error(err);
-      alert("通信に失敗しました");
-    } finally {
-      btnSave.disabled = false;
-    }
-  });
-})();
-</script>
 
 </body>
 </html>
