@@ -1,0 +1,486 @@
+/* ==================================================
+   /css/snippet-list.css
+   一覧ページ（snippetList.jsp）専用
+   - ボタン見た目は /css/buttons.css に集約
+   - ここは「レイアウト」と「一覧ページ固有UI」のみ
+================================================== */
+
+/* ==================================================
+   1) ページ骨格
+================================================== */
+body.snippet-list-page {
+	margin: 0;
+	height: 100%;
+	font-family: system-ui, sans-serif;
+}
+
+.snippet-list-page .page {
+	height: 100vh;
+	display: flex;
+	flex-direction: column;
+}
+
+.snippet-list-page .header {
+	padding: 10px 16px;
+	border-bottom: 1px solid #ddd;
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+}
+
+.snippet-list-page .header h1 {
+	margin: 0;
+	font-size: 16px;
+}
+
+/* ==================================================
+   2) ツールバー
+================================================== */
+.snippet-list-page .toolbar {
+	padding: 10px 16px;
+	border-bottom: 1px solid #eee;
+	display: grid;
+	gap: 8px;
+}
+
+.snippet-list-page .toolbar .row {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	flex-wrap: wrap;
+}
+
+.snippet-list-page .toolbar input[type="text"] {
+	width: 420px;
+	padding: 4px 6px;
+}
+
+/* ==================================================
+   3) レイアウト（左ペイン + 右ペイン）
+================================================== */
+.snippet-list-page .main {
+	flex: 1;
+	min-height: 0;
+	display: grid;
+	grid-template-columns: 260px 1fr;
+}
+
+.snippet-list-page .sidebar {
+	border-right: 1px solid #eee;
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+}
+
+/* --- 左ペイン：上（通常リスト）＋下（固定ゴミ箱） --- */
+.snippet-list-page .sidebar-header {
+	padding: 10px 12px;
+	border-bottom: 1px solid #eee;
+	font-weight: 700;
+	flex: 0 0 auto;
+}
+
+.snippet-list-page .sidebar-body {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+.snippet-list-page .group-list {
+	padding: 8px;
+	overflow: auto;
+	flex: 1;
+	min-height: 0;
+}
+
+.snippet-list-page .trash {
+	flex: 0 0 200px;
+	border-top: 1px solid #eee;
+	padding: 8px;
+	background: #fafafa;
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+}
+
+.snippet-list-page .trash-title {
+	margin: 6px 6px 6px;
+	font-size: 12px;
+	opacity: .85;
+	font-weight: 800;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.snippet-list-page .trash-list {
+	overflow: auto;
+	min-height: 0;
+	display: grid;
+	gap: 6px;
+}
+
+/* ==================================================
+   4) 左ペインのリスト（カテゴリ/グループ）
+================================================== */
+.snippet-list-page .cat-title {
+	margin: 10px 6px 6px;
+	font-size: 12px;
+	opacity: .75;
+	font-weight: 700;
+}
+
+.snippet-list-page .group {
+	padding: 8px 10px;
+	border-radius: 8px;
+	display: flex;
+	justify-content: space-between;
+	cursor: pointer;
+	text-decoration: none;
+	color: inherit;
+}
+
+.snippet-list-page .group:hover {
+	background: #f4f4f4;
+}
+
+.snippet-list-page .group.active {
+	background: #eaeaea;
+	font-weight: 700;
+}
+
+.snippet-list-page .group.is-empty {
+	opacity: .5;
+	cursor: default;
+}
+
+/* ゴミ箱内のアイテム */
+.snippet-list-page .trash .group {
+	background: #fff;
+	border: 1px solid #eee;
+}
+
+.snippet-list-page .trash .group:hover {
+	background: #f2f2f2;
+}
+
+/* ==================================================
+   5) 右ペイン（コンテンツ）
+================================================== */
+.snippet-list-page .content {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+}
+
+.snippet-list-page .content-header {
+	padding: 10px 12px;
+	border-bottom: 1px solid #eee;
+	display: flex;
+	justify-content: space-between;
+	gap: 10px;
+	flex-wrap: wrap;
+}
+
+.snippet-list-page .content-body {
+	padding: 12px;
+	overflow: auto;
+}
+
+.snippet-list-page .section {
+	margin-bottom: 18px;
+}
+
+.snippet-list-page .section-title {
+	background: #f3f3f3;
+	padding: 8px 10px;
+	border-radius: 10px;
+	font-weight: 700;
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 10px;
+}
+
+.snippet-list-page .section-sub {
+	margin-top: 10px;
+	font-size: 12px;
+	opacity: .75;
+}
+
+.snippet-list-page .cards {
+	margin-top: 10px;
+	display: grid;
+	gap: 10px;
+}
+
+.snippet-list-page .card {
+	border: 1px solid #ddd;
+	border-radius: 12px;
+	padding: 10px 12px;
+}
+
+.snippet-list-page .card-title {
+	font-weight: 700;
+	margin-bottom: 6px;
+}
+
+.snippet-list-page .card-meta {
+	font-size: 12px;
+	opacity: .75;
+	display: flex;
+	gap: 12px;
+	flex-wrap: wrap;
+}
+
+.snippet-list-page .card-actions {
+	margin-top: 8px;
+	display: flex;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+/* フッター */
+.snippet-list-page .footer {
+	padding: 6px 12px;
+	border-top: 1px solid #eee;
+	font-size: 12px;
+	opacity: .7;
+}
+
+/* 共通ユーティリティ */
+.snippet-list-page .muted {
+	font-size: 12px;
+	opacity: .7;
+}
+
+.snippet-list-page .link {
+	color: inherit;
+	text-decoration: none;
+}
+
+.snippet-list-page .link:hover {
+	text-decoration: underline;
+}
+
+/* ==================================================
+   6) ボタンの“配置だけ”
+   ※ 見た目は buttons.css（.btn / .btn--primary...）へ
+================================================== */
+.snippet-list-page .content-actions {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+.snippet-list-page .content-actions .mode-badge {
+	font-size: 12px;
+	opacity: .75;
+	padding: 4px 8px;
+	border: 1px solid #eee;
+	border-radius: 999px;
+	background: #fafafa;
+}
+
+.snippet-list-page .btn-group {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+.snippet-list-page .btn-sep {
+	width: 1px;
+	height: 22px;
+	background: #eee;
+	margin: 0 2px;
+}
+
+/* ==================================================
+   7) 削除済み表示トグル（リンク）
+================================================== */
+.snippet-list-page .toggle-bar {
+	display: inline-flex;
+	gap: 8px;
+	flex-wrap: wrap;
+	align-items: center;
+}
+
+.snippet-list-page .toggle-label {
+	font-size: 12px;
+	opacity: .75;
+	margin-right: 4px;
+}
+
+.snippet-list-page .toggle-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding: 6px 10px;
+	border-radius: 10px;
+	border: 1px solid #ddd;
+	background: #fff;
+	cursor: pointer;
+	font-size: 12px;
+	line-height: 1.2;
+	text-decoration: none;
+	color: inherit;
+	white-space: nowrap;
+}
+
+.snippet-list-page .toggle-btn:hover {
+	background: #f7f7f7;
+}
+
+.snippet-list-page .toggle-btn.is-active {
+	background: #111;
+	color: #fff;
+	border-color: #111;
+}
+
+.snippet-list-page .toggle-help {
+	font-size: 12px;
+	opacity: .7;
+}
+
+/* ==================================================
+   8) 削除済スニペットの視覚区別
+================================================== */
+.snippet-list-page .card.is-deleted {
+	background: #f3f3f3;
+	border-color: #e2e2e2;
+}
+
+.snippet-list-page .card.is-deleted .card-title {
+	text-decoration: none;
+	opacity: .5;
+}
+
+.snippet-list-page .card.is-deleted .card-meta {
+	opacity: .5;
+}
+
+/* 削除済カード内の「通常ボタン」は薄く（見た目だけ） */
+.snippet-list-page .card.is-deleted .card-actions .btn--secondary {
+	opacity: .45;
+	filter: grayscale(1);
+}
+
+/* 復元・完全削除はクリアに */
+.snippet-list-page .card.is-deleted .card-actions .btn-restore-snippet,
+.snippet-list-page .card.is-deleted .card-actions .btn-hard-delete-snippet {
+	opacity: 1;
+	filter: none;
+}
+
+/* hover は通常どおり（見た目だけ微調整したい場合） */
+.snippet-list-page .card.is-deleted .card-actions .btn-restore-snippet:hover,
+.snippet-list-page .card.is-deleted .card-actions .btn-hard-delete-snippet:hover {
+	background: #f7f7f7;
+}
+
+/* ==================================================
+   9) スニペット表示（展開エリア）
+   ※ 重複していた定義を統合
+================================================== */
+.snippet-list-page .snippet-preview {
+	margin-top: 10px;
+	padding: 10px;
+	border: 1px solid #e6e6e6;
+	border-radius: 10px;
+	background: #fafafa;
+
+	width: 100%;
+	box-sizing: border-box;
+
+	white-space: pre;
+	overflow: auto;
+	max-height: 320px;
+
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+	font-size: 12px;
+	line-height: 1.4;
+}
+
+
+/* ==================================================
+   10) 一覧内インライン編集
+================================================== */
+.snippet-list-page .inline-editor {
+	border: 1px solid #eee;
+	border-radius: 12px;
+	padding: 10px 12px;
+	background: #fff;
+	margin-bottom: 12px;
+}
+
+.snippet-list-page .inline-editor__head {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 10px;
+	margin-bottom: 10px;
+}
+
+.snippet-list-page .inline-editor__actions {
+	display: flex;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+.snippet-list-page .inline-editor__grid {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 10px;
+	min-height: 0;
+}
+
+.snippet-list-page .inline-editor__col input[type="text"] {
+	width: 100%;
+	padding: 6px 8px;
+	border: 1px solid #ddd;
+	border-radius: 10px;
+	box-sizing: border-box;
+	margin-bottom: 8px;
+}
+
+.snippet-list-page .inline-editor__col textarea {
+	width: 100%;
+	height: 260px;
+	padding: 8px;
+	border: 1px solid #ddd;
+	border-radius: 10px;
+	box-sizing: border-box;
+
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+	font-size: 12px;
+	line-height: 1.4;
+
+	resize: vertical;
+}
+
+/* ==================================================
+   11) レスポンシブ
+================================================== */
+@media (max-width: 780px) {
+	.snippet-list-page .toolbar input[type="text"] {
+		width: 100%;
+	}
+
+	.snippet-list-page .content-header {
+		flex-direction: column;
+		align-items: flex-start;
+	}
+
+	.snippet-list-page .content-actions {
+		justify-content: flex-start;
+	}
+
+	.snippet-list-page .inline-editor__grid {
+		grid-template-columns: 1fr;
+	}
+}
