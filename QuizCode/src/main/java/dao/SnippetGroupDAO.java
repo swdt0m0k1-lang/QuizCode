@@ -13,10 +13,8 @@ import util.DbUtil;
 
 public class SnippetGroupDAO {
 
-	// ひとまず「未分類」カテゴリIDを固定（あとでCategoryDAOで解決してもOK）
 	private static final int DEFAULT_CATEGORY_ID = 1;
 
-	/** 最新のグループを取得（削除されていない） */
 	public SnippetGroup findLatestGroupNotDeleted() throws SQLException {
 		String sql = """
 					SELECT id, title, created_at, deleted, category_id
@@ -30,14 +28,12 @@ public class SnippetGroupDAO {
 				PreparedStatement ps = conn.prepareStatement(sql);
 				ResultSet rs = ps.executeQuery()) {
 
-			if (rs.next()) {
+			if (rs.next())
 				return mapRowWithCategory(rs);
-			}
 		}
 		return null;
 	}
 
-	/** ID指定でグループ取得 */
 	public SnippetGroup findById(int id) throws SQLException {
 		String sql = """
 					SELECT id, title, created_at, deleted, category_id
@@ -51,22 +47,17 @@ public class SnippetGroupDAO {
 			ps.setInt(1, id);
 
 			try (ResultSet rs = ps.executeQuery()) {
-				if (rs.next()) {
+				if (rs.next())
 					return mapRowWithCategory(rs);
-				}
 			}
 		}
 		return null;
 	}
 
-	/** 新しいグループを作成して自動採番 ID を返す（タイトルあり）
-	 *  ※カテゴリ未指定の場合は未分類(1)に入れる
-	 */
 	public int insertGroup(String title) throws SQLException {
 		return insertGroup(title, DEFAULT_CATEGORY_ID);
 	}
 
-	/** ★追加：カテゴリIDを指定してグループ作成 */
 	public int insertGroup(String title, int categoryId) throws SQLException {
 		String sql = """
 					INSERT INTO snippet_groups(title, category_id, deleted, created_at)
@@ -82,32 +73,105 @@ public class SnippetGroupDAO {
 			ps.executeUpdate();
 
 			try (ResultSet rs = ps.getGeneratedKeys()) {
-				if (rs.next()) {
+				if (rs.next())
 					return rs.getInt(1);
-				}
 			}
 		}
 		throw new SQLException("グループ登録に失敗しました");
 	}
 
-	/** 新しいグループを作成して ID を返す（タイトルなし用） */
 	public int insertAndGetId(String title) throws SQLException {
-		return insertGroup(title); // insertGroup と同じ処理で統一
+		return insertGroup(title);
 	}
 
-	/** 論理削除 */
-	public void deleteGroup(int groupId) throws SQLException {
-		String sql = "UPDATE snippet_groups SET deleted = TRUE WHERE id = ?";
-
-		try (Connection conn = DbUtil.getConnection();
-				PreparedStatement ps = conn.prepareStatement(sql)) {
-
+	/* =========================
+	 * ★追加：存在チェック
+	 * ========================= */
+	public boolean existsById(Connection conn, int groupId) throws SQLException {
+		String sql = "SELECT 1 FROM snippet_groups WHERE id = ?";
+		try (PreparedStatement ps = conn.prepareStatement(sql)) {
 			ps.setInt(1, groupId);
-			ps.executeUpdate();
+			try (ResultSet rs = ps.executeQuery()) {
+				return rs.next();
+			}
 		}
 	}
 
-	/** ★全グループ取得（削除済含む） */
+	public boolean existsById(int groupId) throws SQLException {
+		try (Connection conn = DbUtil.getConnection()) {
+			return existsById(conn, groupId);
+		}
+	}
+
+	/* =========================
+	 * 論理削除（★Connection版を追加）
+	 * ========================= */
+
+	/** 論理削除（Connectionあり：トランザクション用） */
+	public int logicalDelete(Connection conn, int groupId) throws SQLException {
+		String sql = "UPDATE snippet_groups SET deleted = TRUE WHERE id = ?";
+		try (PreparedStatement ps = conn.prepareStatement(sql)) {
+			ps.setInt(1, groupId);
+			return ps.executeUpdate();
+		}
+	}
+
+	/** 既存互換：Connectionなし */
+	public int logicalDelete(int groupId) throws SQLException {
+		try (Connection conn = DbUtil.getConnection()) {
+			return logicalDelete(conn, groupId);
+		}
+	}
+
+	/* =========================
+	 * ★追加：グループ状態同期（スニペット実態で）
+	 * ========================= */
+
+	/**
+	 * 配下に DELETED=FALSE が1件も無ければ、グループを DELETED=TRUE にする。
+	 * 0件グループも "no active" なので TRUE になる。
+	 * ※トランザクション用（Connectionあり）
+	 */
+	public int markDeletedIfNoActive(Connection conn, int groupId) throws SQLException {
+		String sql = """
+				UPDATE snippet_groups g
+				   SET deleted = TRUE
+				 WHERE g.id = ?
+				   AND g.deleted = FALSE
+				   AND NOT EXISTS (
+				       SELECT 1
+				         FROM code_snippets s
+				        WHERE s.group_id = g.id
+				          AND s.deleted = FALSE
+				   )
+				""";
+		try (PreparedStatement ps = conn.prepareStatement(sql)) {
+			ps.setInt(1, groupId);
+			return ps.executeUpdate(); // 0でもOK
+		}
+	}
+
+	/**
+	 * グループを DELETED=FALSE に戻す（復元時に使用）。
+	 * ※トランザクション用（Connectionあり）
+	 */
+	public int markUndeleted(Connection conn, int groupId) throws SQLException {
+		String sql = """
+				UPDATE snippet_groups
+				   SET deleted = FALSE
+				 WHERE id = ?
+				   AND deleted = TRUE
+				""";
+		try (PreparedStatement ps = conn.prepareStatement(sql)) {
+			ps.setInt(1, groupId);
+			return ps.executeUpdate(); // 0でもOK
+		}
+	}
+
+	/* =========================
+	 * 取得系
+	 * ========================= */
+
 	public List<SnippetGroup> findAllGroups() throws SQLException {
 		List<SnippetGroup> list = new ArrayList<>();
 		String sql = """
@@ -120,14 +184,12 @@ public class SnippetGroupDAO {
 				PreparedStatement ps = conn.prepareStatement(sql);
 				ResultSet rs = ps.executeQuery()) {
 
-			while (rs.next()) {
+			while (rs.next())
 				list.add(mapRowWithCategory(rs));
-			}
 		}
 		return list;
 	}
 
-	/** カテゴリ別にグループ一覧（deleted=falseのみ） */
 	public List<SnippetGroup> findByCategoryId(int categoryId) throws SQLException {
 		String sql = """
 					SELECT id, title, created_at, deleted, category_id
@@ -145,15 +207,53 @@ public class SnippetGroupDAO {
 			ps.setInt(1, categoryId);
 
 			try (ResultSet rs = ps.executeQuery()) {
-				while (rs.next()) {
+				while (rs.next())
 					list.add(mapRowWithCategory(rs));
-				}
 			}
 		}
 		return list;
 	}
 
-	// グループ名更新（削除済は更新しない）
+	public List<SnippetGroup> findDeletedByCategoryId(int categoryId) throws SQLException {
+		String sql = """
+				SELECT id, title, created_at, deleted, category_id
+				  FROM snippet_groups
+				 WHERE deleted = TRUE
+				   AND category_id = ?
+				 ORDER BY id
+				""";
+		List<SnippetGroup> list = new ArrayList<>();
+		try (Connection conn = DbUtil.getConnection();
+				PreparedStatement ps = conn.prepareStatement(sql)) {
+			ps.setInt(1, categoryId);
+			try (ResultSet rs = ps.executeQuery()) {
+				while (rs.next())
+					list.add(mapRowWithCategory(rs));
+			}
+		}
+		return list;
+	}
+
+	public List<SnippetGroup> findAllDeleted() throws SQLException {
+		String sql = """
+				SELECT id, title, created_at, deleted, category_id
+				  FROM snippet_groups
+				 WHERE deleted = TRUE
+				 ORDER BY id DESC
+				""";
+
+		List<SnippetGroup> list = new ArrayList<>();
+
+		try (Connection conn = DbUtil.getConnection();
+				PreparedStatement ps = conn.prepareStatement(sql);
+				ResultSet rs = ps.executeQuery()) {
+
+			while (rs.next())
+				list.add(mapRowWithCategory(rs));
+		}
+		return list;
+	}
+
 	public int updateTitle(int groupId, String title) throws SQLException {
 		String sql = """
 					UPDATE snippet_groups
@@ -171,7 +271,6 @@ public class SnippetGroupDAO {
 		}
 	}
 
-	/** 既存の共通マッピング（カテゴリ無し） */
 	private SnippetGroup mapRow(ResultSet rs) throws SQLException {
 		return new SnippetGroup(
 				rs.getInt("id"),
@@ -180,7 +279,6 @@ public class SnippetGroupDAO {
 				rs.getTimestamp("created_at"));
 	}
 
-	/** ★カテゴリ込みマッピング */
 	private SnippetGroup mapRowWithCategory(ResultSet rs) throws SQLException {
 		SnippetGroup g = mapRow(rs);
 		g.setCategoryId(rs.getInt("category_id"));

@@ -32,13 +32,18 @@ public class SnippetListServlet extends HttpServlet {
 
 		try {
 			// -----------------------------
-			// 左：カテゴリ → グループ
+			// 左：カテゴリ → グループ（通常/削除済み）
 			// -----------------------------
 			List<Category> categories = categoryDAO.findAllActive();
+			List<SnippetGroup> deletedGroups = groupDAO.findAllDeleted();
+			request.setAttribute("deletedGroups", deletedGroups);
 
 			Map<Integer, List<SnippetGroup>> groupsByCategory = new LinkedHashMap<>();
+			Map<Integer, List<SnippetGroup>> deletedGroupsByCategory = new LinkedHashMap<>();
+
 			for (Category c : categories) {
-				groupsByCategory.put(c.getId(), groupDAO.findByCategoryId(c.getId()));
+				groupsByCategory.put(c.getId(), groupDAO.findByCategoryId(c.getId())); // deleted=FALSE
+				deletedGroupsByCategory.put(c.getId(), groupDAO.findDeletedByCategoryId(c.getId())); // deleted=TRUE
 			}
 
 			// -----------------------------
@@ -56,11 +61,11 @@ public class SnippetListServlet extends HttpServlet {
 			if (!selectedGroupId.isBlank()) {
 				int groupId = Integer.parseInt(selectedGroupId);
 
-				// クリックされたグループ情報（見出し用）
+				// deleted=TRUE も含めて取得（見出し用）
 				selectedGroup = groupDAO.findById(groupId);
 
-				// 存在するグループだけ表示（nullなら不正ID扱いで空表示）
 				if (selectedGroup != null) {
+					// 右側は、削除済みグループでも中身は見れる（includeDeleted で切り替え）
 					snippets = snippetDAO.findByGroupId(groupId, includeDeleted);
 				}
 			}
@@ -70,6 +75,7 @@ public class SnippetListServlet extends HttpServlet {
 			// -----------------------------
 			request.setAttribute("categories", categories);
 			request.setAttribute("groupsByCategory", groupsByCategory);
+			request.setAttribute("deletedGroupsByCategory", deletedGroupsByCategory);
 
 			request.setAttribute("selectedGroupId", selectedGroupId);
 			request.setAttribute("selectedGroup", selectedGroup);
@@ -80,7 +86,6 @@ public class SnippetListServlet extends HttpServlet {
 					.forward(request, response);
 
 		} catch (NumberFormatException e) {
-			// groupId に数字以外が来た場合
 			throw new ServletException("groupId が不正です", e);
 
 		} catch (SQLException e) {

@@ -17,22 +17,18 @@ public class CodeSnippetDAO {
 	 * 取得系
 	 * ========================= */
 
-	/** グループIDに紐づくスニペット（削除されていないもののみ） */
 	public List<CodeSnippet> findByGroupIdNotDeleted(int groupId) throws SQLException {
 		return findByGroupId(groupId, false);
 	}
 
-	/** グループIDに紐づくスニペット（削除済含む） */
 	public List<CodeSnippet> findByGroupIdAll(int groupId) throws SQLException {
 		return findByGroupId(groupId, true);
 	}
 
-	/** ★追加：Servlet側でincludeDeletedを直接渡したいとき用 */
 	public List<CodeSnippet> findByGroupId(int groupId, boolean includeDeleted) throws SQLException {
 		return findByGroupIdInternal(groupId, includeDeleted);
 	}
 
-	/** 共通取得（内部） */
 	private List<CodeSnippet> findByGroupIdInternal(int groupId, boolean includeDeleted) throws SQLException {
 		List<CodeSnippet> list = new ArrayList<>();
 
@@ -49,15 +45,13 @@ public class CodeSnippetDAO {
 			ps.setInt(1, groupId);
 
 			try (ResultSet rs = ps.executeQuery()) {
-				while (rs.next()) {
+				while (rs.next())
 					list.add(mapRow(rs));
-				}
 			}
 		}
 		return list;
 	}
 
-	/** ID指定で取得（削除済含む） */
 	public CodeSnippet findById(int id) throws SQLException {
 		String sql = """
 					SELECT id, group_id, title, code, deleted, created_at, updated_at, sort_order
@@ -71,9 +65,8 @@ public class CodeSnippetDAO {
 			ps.setInt(1, id);
 
 			try (ResultSet rs = ps.executeQuery()) {
-				if (rs.next()) {
+				if (rs.next())
 					return mapRow(rs);
-				}
 			}
 		}
 		return null;
@@ -83,9 +76,7 @@ public class CodeSnippetDAO {
 	 * 登録系
 	 * ========================= */
 
-	/** コードスニペット登録（末尾に sort_order を自動採番） */
 	public void insert(CodeSnippet snippet) throws SQLException {
-
 		String sql = """
 					INSERT INTO code_snippets
 					  (group_id, title, code, deleted, created_at, updated_at, sort_order)
@@ -105,19 +96,19 @@ public class CodeSnippetDAO {
 			ps.executeUpdate();
 
 			try (ResultSet rs = ps.getGeneratedKeys()) {
-				if (rs.next()) {
+				if (rs.next())
 					snippet.setId(rs.getInt(1));
-				}
 			}
 		}
 	}
 
 	/* =========================
-	 * 論理削除 / 復元
+	 * 論理削除 / 復元（単体）
+	 *  - ★グループ同期込み（トランザクション）
 	 * ========================= */
 
-	/** スニペット論理削除 */
-	public int logicalDelete(int snippetId) throws SQLException {
+	/** 論理削除（Connectionあり：トランザクション用） */
+	public int logicalDelete(Connection conn, int snippetId) throws SQLException {
 		String sql = """
 					UPDATE code_snippets
 					   SET deleted = TRUE,
@@ -126,16 +117,14 @@ public class CodeSnippetDAO {
 					   AND deleted = FALSE
 				""";
 
-		try (Connection conn = DbUtil.getConnection();
-				PreparedStatement ps = conn.prepareStatement(sql)) {
-
+		try (PreparedStatement ps = conn.prepareStatement(sql)) {
 			ps.setInt(1, snippetId);
 			return ps.executeUpdate();
 		}
 	}
 
-	/** ★復元（RuntimeExceptionにせず throws SQLException に統一） */
-	public int restore(int snippetId) throws SQLException {
+	/** 復元（Connectionあり：トランザクション用） */
+	public int restore(Connection conn, int snippetId) throws SQLException {
 		String sql = """
 					UPDATE code_snippets
 					   SET deleted = FALSE,
@@ -144,16 +133,92 @@ public class CodeSnippetDAO {
 					   AND deleted = TRUE
 				""";
 
-		try (Connection conn = DbUtil.getConnection();
-				PreparedStatement ps = conn.prepareStatement(sql)) {
-
+		try (PreparedStatement ps = conn.prepareStatement(sql)) {
 			ps.setInt(1, snippetId);
 			return ps.executeUpdate();
 		}
 	}
 
-	/** グループ内スニペット一括論理削除 */
-	public int logicalDeleteByGroupId(int groupId) throws SQLException {
+	/**
+	 * 論理削除（既存互換：Connectionなし）
+	 * - ★削除後「activeが0ならグループをTRUEへ」を同一Txで実行
+	 */
+	public int logicalDelete(int snippetId) throws SQLException {
+		SnippetGroupDAO groupDAO = new SnippetGroupDAO();
+
+		try (Connection conn = DbUtil.getConnection()) {
+			conn.setAutoCommit(false);
+			try {
+				Integer groupId = findGroupIdBySnippetId(conn, snippetId);
+				if (groupId == null) {
+					conn.rollback();
+					return 0;
+				}
+
+				int updated = logicalDelete(conn, snippetId);
+				if (updated == 0) {
+					conn.rollback(); // 変更なし（すでにTRUE等）
+					return 0;
+				}
+
+				// 削除後、DELETED=FALSE が1件もなければグループを TRUE に
+				groupDAO.markDeletedIfNoActive(conn, groupId);
+
+				conn.commit();
+				return updated;
+
+			} catch (SQLException e) {
+				conn.rollback();
+				throw e;
+			} finally {
+				conn.setAutoCommit(true);
+			}
+		}
+	}
+
+	/**
+	 * 復元（既存互換：Connectionなし）
+	 * - ★復元後は「グループを即FALSEへ」を同一Txで実行
+	 */
+	public int restore(int snippetId) throws SQLException {
+		SnippetGroupDAO groupDAO = new SnippetGroupDAO();
+
+		try (Connection conn = DbUtil.getConnection()) {
+			conn.setAutoCommit(false);
+			try {
+				Integer groupId = findGroupIdBySnippetId(conn, snippetId);
+				if (groupId == null) {
+					conn.rollback();
+					return 0;
+				}
+
+				int updated = restore(conn, snippetId);
+				if (updated == 0) {
+					conn.rollback();
+					return 0;
+				}
+
+				// 復元した時点で active は必ず増えるので即 FALSE でOK
+				groupDAO.markUndeleted(conn, groupId);
+
+				conn.commit();
+				return updated;
+
+			} catch (SQLException e) {
+				conn.rollback();
+				throw e;
+			} finally {
+				conn.setAutoCommit(true);
+			}
+		}
+	}
+
+	/* =========================
+	 * グループ単位（★Connection版を追加）
+	 * ========================= */
+
+	/** グループ内スニペット一括論理削除（Connectionあり：トランザクション用） */
+	public int logicalDeleteByGroupId(Connection conn, int groupId) throws SQLException {
 		String sql = """
 					UPDATE code_snippets
 					   SET deleted = TRUE,
@@ -161,23 +226,44 @@ public class CodeSnippetDAO {
 					 WHERE group_id = ?
 					   AND deleted = FALSE
 				""";
+		try (PreparedStatement ps = conn.prepareStatement(sql)) {
+			ps.setInt(1, groupId);
+			return ps.executeUpdate(); // 0でもOK
+		}
+	}
 
-		try (Connection conn = DbUtil.getConnection();
-				PreparedStatement ps = conn.prepareStatement(sql)) {
+	/** 既存互換：Connectionなし */
+	public int logicalDeleteByGroupId(int groupId) throws SQLException {
+		try (Connection conn = DbUtil.getConnection()) {
+			return logicalDeleteByGroupId(conn, groupId);
+		}
+	}
 
+	/** グループ内スニペット一括復元（Connectionあり） */
+	public int restoreByGroupId(Connection conn, int groupId) throws SQLException {
+		String sql = """
+					UPDATE code_snippets
+					   SET deleted = FALSE,
+					       updated_at = CURRENT_TIMESTAMP
+					 WHERE group_id = ?
+					   AND deleted = TRUE
+				""";
+		try (PreparedStatement ps = conn.prepareStatement(sql)) {
 			ps.setInt(1, groupId);
 			return ps.executeUpdate();
 		}
 	}
 
+	public int restoreByGroupId(int groupId) throws SQLException {
+		try (Connection conn = DbUtil.getConnection()) {
+			return restoreByGroupId(conn, groupId);
+		}
+	}
+
 	/* =========================
-	 * 完全削除（物理削除）
+	 * 完全削除（物理）
 	 * ========================= */
 
-	/**
-	 * スニペット完全削除（削除済=TRUE のものだけ消す：誤爆防止）
-	 * @return 削除件数（0なら「存在しない」or「まだ削除済ではない」）
-	 */
 	public int hardDelete(int snippetId) throws SQLException {
 		String sql = """
 					DELETE FROM code_snippets
@@ -193,11 +279,25 @@ public class CodeSnippetDAO {
 		}
 	}
 
+	public int hardDeleteByGroupId(int groupId) throws SQLException {
+		String sql = """
+					DELETE FROM code_snippets
+					 WHERE group_id = ?
+					   AND deleted = TRUE
+				""";
+
+		try (Connection conn = DbUtil.getConnection();
+				PreparedStatement ps = conn.prepareStatement(sql)) {
+
+			ps.setInt(1, groupId);
+			return ps.executeUpdate();
+		}
+	}
+
 	/* =========================
 	 * 更新系
 	 * ========================= */
 
-	/** ★スニペット編集（削除済みは更新しない + UPDATED_AT更新） */
 	public int updateSnippet(int id, String title, String code) throws SQLException {
 		String sql = """
 					UPDATE code_snippets
@@ -214,12 +314,10 @@ public class CodeSnippetDAO {
 			ps.setString(1, title);
 			ps.setString(2, code);
 			ps.setInt(3, id);
-
 			return ps.executeUpdate();
 		}
 	}
 
-	/** スニペット並び替え（同一グループ内） */
 	public void updateSortOrders(int groupId, List<Integer> idsInOrder) throws SQLException {
 		if (idsInOrder == null || idsInOrder.isEmpty())
 			return;
@@ -253,6 +351,21 @@ public class CodeSnippetDAO {
 				throw e;
 			} finally {
 				conn.setAutoCommit(true);
+			}
+		}
+	}
+
+	/* =========================
+	 * ★追加：同一Tx内で group_id を取得
+	 * ========================= */
+	private Integer findGroupIdBySnippetId(Connection conn, int snippetId) throws SQLException {
+		String sql = "SELECT group_id FROM code_snippets WHERE id = ?";
+		try (PreparedStatement ps = conn.prepareStatement(sql)) {
+			ps.setInt(1, snippetId);
+			try (ResultSet rs = ps.executeQuery()) {
+				if (rs.next())
+					return rs.getInt(1);
+				return null;
 			}
 		}
 	}
