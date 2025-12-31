@@ -44,6 +44,66 @@
 	const registerAction = "CodeFormRegisterServlet";
 	const updateAction = `${ctx}/SnippetUpdateServlet`;
 
+
+	// ==============================
+	// 右側プレビュー（readonly）
+	// - 選択/コピーはしやすく（フォーカスは許可）
+	// - ただしフォーカスリング（黒枠）だけ確実に消す（JSで上書き）
+	// ==============================
+	(function initNoFocusRightPreview() {
+		const PREVIEW_SEL =
+			'[data-role="rightPreview"] #preview-title, [data-role="rightPreview"] #preview-code,' +
+			'.right-preview #preview-title, .right-preview #preview-code';
+
+		function isPreviewField(el) {
+			return !!el && el.matches && el.matches(PREVIEW_SEL);
+		}
+
+		function killFocusRing(el) {
+			// outline / shadow / borderハイライトを潰す
+			el.style.outline = "none";
+			el.style.boxShadow = "none";
+			el.style.webkitBoxShadow = "none";
+
+			// ブラウザが border-color を変えるケースの保険
+			el.style.borderColor = "transparent";
+
+			// 見た目は「表示専用」寄せ（必要なら）
+			el.style.background = "transparent";
+			el.style.cursor = "text"; // ★コピーできると分かるカーソル
+		}
+
+		// pointerdown の時点で一旦スタイルを当てる（クリック直後の見た目に効く）
+		document.addEventListener(
+			"pointerdown",
+			(e) => {
+				const el = e.target;
+				if (!isPreviewField(el)) return;
+				killFocusRing(el);
+				// preventDefault/blur はしない（＝ドラッグ選択しやすい）
+			},
+			{ capture: true }
+		);
+
+		// focusin は :focus-visible が付いた「後」にリングが出ることがあるので、
+		// 1フレーム遅らせて上書きする（これが確実）
+		document.addEventListener(
+			"focusin",
+			(e) => {
+				const el = e.target;
+				if (!isPreviewField(el)) return;
+
+				killFocusRing(el);
+				requestAnimationFrame(() => killFocusRing(el));
+			},
+			{ capture: true }
+		);
+
+		// 念のため：ページロード時にも適用
+		document.querySelectorAll(PREVIEW_SEL).forEach((el) => killFocusRing(el));
+	})();
+
+
 	// -----------------------------
 	// 下の「編集」→ 上へ転送
 	// -----------------------------

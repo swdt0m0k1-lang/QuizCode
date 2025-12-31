@@ -23,7 +23,7 @@
 
 <!-- JS -->
 <script defer
-	src="${pageContext.request.contextPath}/js/snippet-manager.js"></script>
+	src="${pageContext.request.contextPath}/js/snippet-manager.js?v=20251231_2"></script>
 <script defer
 	src="${pageContext.request.contextPath}/js/codeForm-edit.js"></script>
 
@@ -299,13 +299,18 @@ body.resizing-active .drag-handle {
 				<!-- 中央：ボタン群（固定） -->
 				<div class="group2-buttons" data-role="groupActions">
 					<button type="button" class="btn btn--danger btn-delete-group"
-						data-action="deleteGroup">選択中グループを削除</button>
+						data-action="deleteGroup">選択中グループをゴミ箱へ</button>
 
-					<!-- initDeletedToggle が id 依存なので維持 -->
+					<!-- ★追加：ゴミ箱モード用（グループ全復元） -->
+					<button type="button" class="btn btn--secondary"
+						data-action="restoreGroupAll" data-role="restoreGroupAllBtn"
+						hidden="hidden">選択中グループを復元</button>
+
 					<button type="button" class="btn btn--secondary"
 						id="toggle-deleted-btn" data-action="toggleDeleted">
 						削除済スニペットを表示</button>
 				</div>
+
 
 			</div>
 
@@ -321,13 +326,13 @@ body.resizing-active .drag-handle {
 						List<CodeSnippet> snippets = groupedSnippets != null ? groupedSnippets.get(group.getId()) : null;
 				%>
 				<div class="snippet-group" data-id="<%=group.getId()%>"
-					data-role="snippetGroup">
+					data-deleted="<%=group.isDeleted()%>" data-role="snippetGroup">
 					<div class="group-title" data-role="groupTitle">
 						<%=HtmlEscapeUtil.escapeAndNormalize(group.getTitle())%>
 						<%
 						if (group.isDeleted()) {
 						%>
-						<span class="deleted">(削除済)</span>
+						<span class="deleted">(ゴミ箱)</span>
 						<%
 						}
 						%>

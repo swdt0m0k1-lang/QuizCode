@@ -111,6 +111,34 @@ body.code-form-page.is-editing .right-preview {
 	flex-direction: column;
 }
 
+/* =========================================
+   右側プレビュー（readonly）は「表示専用」
+   - 見た目は入力欄にしない
+   - ただしコピーできることが直感的に伝わる
+========================================= */
+
+body.code-form-page .right-preview input[readonly],
+body.code-form-page .right-preview textarea[readonly] {
+	background: transparent;
+	border: none;
+	outline: none;
+	box-shadow: none;
+
+	padding: 0;
+	resize: none;
+
+	color: inherit;
+	cursor: text;   /* ★ここだけ変更：テキスト選択カーソル */
+}
+
+/* focus / focus-visible リングを完全に無効化 */
+body.code-form-page .right-preview input[readonly]:focus,
+body.code-form-page .right-preview textarea[readonly]:focus,
+body.code-form-page .right-preview input[readonly]:focus-visible,
+body.code-form-page .right-preview textarea[readonly]:focus-visible {
+	outline: none;
+	box-shadow: none;
+}
 
 /* ==================================================
    5) 高さ崩れ防止（flex / min-height）

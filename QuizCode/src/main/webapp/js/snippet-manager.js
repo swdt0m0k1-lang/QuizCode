@@ -1,8 +1,17 @@
+/* ==================================================
+   /js/snippet-manager.js  （codeForm / snippetList 共通寄せ版）
+   - ゴミ箱モード（is-trash）対応
+   - 物理削除は codeForm では行わない（呼ばない）
+================================================== */
+
 // ===============================
 // 定数
 // ===============================
 const MAX_COLUMNS = 6;
 const MIN_COLUMN_WIDTH = 30;
+
+const STORAGE_GROUP_KEY = "codeForm.selectedGroupId";
+const STORAGE_TOGGLE_KEY = "codeForm.deletedToggleMode"; // "showDeleted" / "hideDeleted"
 
 // ===============================
 // 上下リサイズ（height方式）
@@ -177,6 +186,8 @@ function normalizeColumnWidths(container) {
 // ブロック追加 / 削除
 // ===============================
 function addCodeBlock() {
+	if (document.body.classList.contains("is-trash")) return;
+
 	const container = document.getElementById('input-columns');
 	if (!container) return;
 
@@ -201,6 +212,8 @@ function addCodeBlock() {
 }
 
 function removeCodeBlock() {
+	if (document.body.classList.contains("is-trash")) return;
+
 	const container = document.getElementById('input-columns');
 	if (!container) return;
 
@@ -227,19 +240,19 @@ function updateButtonStates() {
 		document.querySelector('[data-action="removeColumn"]') ||
 		document.querySelector('.code-btn.minus');
 
+	const isTrash = document.body.classList.contains("is-trash");
+
 	if (addBtn) {
-		addBtn.disabled = cols.length >= MAX_COLUMNS;
+		addBtn.disabled = isTrash || cols.length >= MAX_COLUMNS;
 		addBtn.style.opacity = addBtn.disabled ? '0.3' : '1';
 	}
 	if (removeBtn) {
-		removeBtn.disabled = cols.length <= 1;
+		removeBtn.disabled = isTrash || cols.length <= 1;
 		removeBtn.style.opacity = removeBtn.disabled ? '0.3' : '1';
 	}
 }
 
 function initNormalizeButton() {
-	// 旧: id="btn-normalize-columns" 依存をやめる
-	// 新: data-action="normalizeColumns" を優先（id/クラスは互換で残す）
 	const btn =
 		document.querySelector('[data-action="normalizeColumns"]') ||
 		document.getElementById('btn-normalize-columns');
@@ -248,13 +261,75 @@ function initNormalizeButton() {
 	btn.dataset.init = 'true';
 
 	btn.addEventListener('click', () => {
+		if (document.body.classList.contains("is-trash")) return;
 		const container = document.getElementById('input-columns');
 		if (container) normalizeColumnWidths(container);
 	});
 }
 
+
 // ===============================
-// グループ表示（既存）
+// ゴミ箱モード適用
+// ===============================
+function applyTrashMode(isTrash) {
+	document.body.classList.toggle("is-trash", !!isTrash);
+
+	const form = document.querySelector('[data-role="snippetForm"]');
+	if (!form) return;
+
+	// 迷わせない：ゴミ箱では「削除済表示」を強制ON
+	forceShowDeletedInTrash(!!isTrash);
+
+	// 上フォーム：入力/追加/保存をロック
+	const lockSelectors = [
+		'#edit-group-title',
+		'[data-role="editTitle"]',
+		'[data-role="editCode"]',
+		'#title2', '#code2',
+		'[data-action="addColumn"]',
+		'[data-action="removeColumn"]',
+		'[data-action="normalizeColumns"]',
+		'[data-action="submit"]',
+		'[data-action="cancelEdit"]',
+	];
+
+	lockSelectors.forEach(sel => {
+		const el = document.querySelector(sel);
+		if (!el) return;
+		el.disabled = !!isTrash;
+		if ("readOnly" in el) el.readOnly = !!isTrash;
+	});
+
+	// 下（グループ操作）
+	const deleteGroupBtn = document.querySelector('[data-action="deleteGroup"]');
+	if (deleteGroupBtn) deleteGroupBtn.disabled = !!isTrash;
+
+	// ゴミ箱モード用：全復元ボタンの表示切替
+	const restoreAllBtn = document.querySelector('[data-role="restoreGroupAllBtn"]');
+	if (restoreAllBtn) restoreAllBtn.hidden = !isTrash;
+
+	// スニペット側：ゴミ箱では「編集/削除（論理）」禁止
+	document.querySelectorAll('[data-action="editSnippet"], [data-action="deleteSnippet"]').forEach(btn => {
+		btn.disabled = !!isTrash;
+	});
+
+	updateButtonStates();
+}
+
+// ゴミ箱モード中は、削除済表示を必ずONにする
+function forceShowDeletedInTrash(isTrash) {
+	const btn = document.getElementById('toggle-deleted-btn');
+	if (!btn) return;
+
+	if (isTrash) {
+		btn.dataset.mode = 'showDeleted';
+		btn.textContent = '削除済スニペットを隠す';
+	}
+}
+
+
+// ===============================
+// グループ表示（ホイール選択）
 // ===============================
 function initSnippetGroups() {
 	if (initSnippetGroups._inited) return;
@@ -276,26 +351,47 @@ function initSnippetGroups() {
 
 	if (!picker || !display) return;
 
-	function showGroup(i) {
-		groups.forEach((g, n) => g.classList.toggle('active', n === i));
-		index = i;
+	function getNavType() {
+		const nav = performance.getEntriesByType?.("navigation")?.[0];
+		return nav?.type || "navigate"; // fallback
+	}
 
-		const groupId = groups[i].dataset.id;
+	function getFirstVisibleIndex() {
+		const i = groups.findIndex(g => g.style.display !== "none");
+		return (i >= 0) ? i : 0;
+	}
+
+	function normalizeIndexIfHidden() {
+		if (groups[index] && groups[index].style.display === "none") {
+			index = getFirstVisibleIndex();
+		}
+	}
+
+	function showGroup(i) {
+		// hideDeleted 等で i が隠れてたら救済
+		index = i;
+		normalizeIndexIfHidden();
+
+		groups.forEach((g, n) => g.classList.toggle('active', n === index));
+
+		const groupId = groups[index].dataset.id;
 		display.textContent = '選択中: ' + groupId + ' / ' + maxGroups;
 
-		// このグループ内だけに左右リサイザーを付与
-		initColumnResizers(groups[i]);
+		// ★選択を保存（F5 / 削除 / 復元後に戻す用）
+		localStorage.setItem(STORAGE_GROUP_KEY, String(groupId));
 
-		// ★ここが修正点：
-		// 「このグループ内の均等化ボタン」だけ拾う（data-action優先、互換で旧classも見る）
+		const isTrash = (groups[index].dataset.deleted === "true");
+		applyTrashMode(isTrash);
+
+		initColumnResizers(groups[index]);
+
 		const normalizeBtn =
-			groups[i].querySelector('[data-action="normalizeGroupColumns"]') ||
-			groups[i].querySelector('.btn-normalize-columns');
+			groups[index].querySelector('[data-action="normalizeGroupColumns"]') ||
+			groups[index].querySelector('.btn-normalize-columns');
 
-		// ★作用対象も「このグループの columns」だけに限定する
 		const colsContainer =
-			groups[i].querySelector('[data-role="groupColumns"]') ||
-			groups[i].querySelector('.code-columns');
+			groups[index].querySelector('[data-role="groupColumns"]') ||
+			groups[index].querySelector('.code-columns');
 
 		if (normalizeBtn && colsContainer) {
 			normalizeBtn.onclick = () => normalizeColumnWidths(colsContainer);
@@ -307,7 +403,6 @@ function initSnippetGroups() {
 			showGroup(index);
 			return;
 		}
-
 		const val = parseInt(picker.value, 10);
 		const i = groups.findIndex(g => parseInt(g.dataset.id, 10) === val);
 		if (i >= 0) showGroup(i);
@@ -324,15 +419,34 @@ function initSnippetGroups() {
 	picker.addEventListener('focus', updateDisplay);
 	picker.addEventListener('blur', updateDisplay);
 
+	// =========================
+	// ★初期表示ロジック
+	// - 初期アクセス(navigate)は必ず先頭(=1)
+	// - reload(F5 / location.reload) のときだけ前回選択を復元
+	// =========================
+	const navType = getNavType();
+
+	if (navType === "reload") {
+		const savedId = localStorage.getItem(STORAGE_GROUP_KEY);
+		if (savedId) {
+			const savedIndex = groups.findIndex(g => String(g.dataset.id) === String(savedId));
+			if (savedIndex >= 0) index = savedIndex;
+		}
+	} else {
+		index = 0; // 初回は必ず1から
+	}
+
+	normalizeIndexIfHidden();
 	showGroup(index);
 }
 
 
 // ===============================
-// スニペット削除 / 復元（DB反映）
-// ※ Servletはパラメータ名 "snippetId" を要求
+// スニペット削除（DB反映）
 // ===============================
 async function deleteSnippet(column) {
+	if (document.body.classList.contains("is-trash")) return;
+
 	const contextPath = document.body.dataset.contextPath || "";
 	const snippetId = column?.dataset?.snippetId;
 	if (!snippetId) throw new Error("deleteSnippet: snippetId not found");
@@ -343,12 +457,42 @@ async function deleteSnippet(column) {
 		body: "snippetId=" + encodeURIComponent(snippetId)
 	});
 
-	// DeleteServletは 204 を返す設計
 	if (!res.ok) throw new Error("SnippetDeleteServlet failed: " + res.status);
+
+	let data = null;
+	try {
+		data = await res.json();
+	} catch (_) {
+		location.reload();
+		return;
+	}
+
+	if (data && data.needsConfirm) {
+		const ok = confirm(
+			"このグループ内の有効スニペットが0件になります。\n" +
+			"グループをゴミ箱へ移動しますか？"
+		);
+
+		if (!ok) return;
+
+		const res2 = await fetch(`${contextPath}/SnippetDeleteServlet`, {
+			method: "POST",
+			headers: { "Content-Type": "application/x-www-form-urlencoded" },
+			body:
+				"snippetId=" + encodeURIComponent(snippetId) +
+				"&confirmLast=1&moveGroup=1"
+		});
+
+		if (!res2.ok) throw new Error("SnippetDeleteServlet(confirm) failed: " + res2.status);
+	}
 
 	location.reload();
 }
 
+
+// ===============================
+// スニペット復元（DB反映）
+// ===============================
 async function restoreSnippet(column) {
 	const contextPath = document.body.dataset.contextPath || "";
 	const snippetId = column?.dataset?.snippetId;
@@ -360,7 +504,6 @@ async function restoreSnippet(column) {
 		body: "snippetId=" + encodeURIComponent(snippetId)
 	});
 
-	// RestoreServletは 200 を返す設計
 	if (!res.ok) throw new Error("SnippetRestoreServlet failed: " + res.status);
 
 	location.reload();
@@ -368,16 +511,16 @@ async function restoreSnippet(column) {
 
 
 // ===============================
-// グループ削除（選択中）
+// グループ削除（選択中）＝ゴミ箱へ移動（論理）
 // ===============================
 async function deleteSelectedGroup() {
+	if (document.body.classList.contains("is-trash")) return;
+
 	const contextPath = document.body.dataset.contextPath || "";
 
-	// 表示中（active）のグループを優先
 	const activeGroup = document.querySelector(".snippet-group.active");
 	let groupId = activeGroup?.dataset?.id;
 
-	// active がなければ picker の値
 	if (!groupId) {
 		const picker = document.getElementById("group-picker");
 		groupId = picker?.value?.trim();
@@ -388,7 +531,7 @@ async function deleteSelectedGroup() {
 		return;
 	}
 
-	if (!confirm(`グループID ${groupId} を削除しますか？`)) return;
+	if (!confirm(`グループID ${groupId} をゴミ箱へ移動しますか？\n（配下のスニペットも全て削除済になります）`)) return;
 
 	const res = await fetch(`${contextPath}/SnippetGroupDeleteServlet`, {
 		method: "POST",
@@ -396,10 +539,40 @@ async function deleteSelectedGroup() {
 		body: "groupId=" + encodeURIComponent(groupId)
 	});
 
-	// 成功は 204 No Content
-	if (!res.ok) {
-		throw new Error("SnippetGroupDeleteServlet failed: " + res.status);
+	if (!res.ok) throw new Error("SnippetGroupDeleteServlet failed: " + res.status);
+
+	location.reload();
+}
+
+
+// ===============================
+// グループ全復元（ゴミ箱モード用）
+// ===============================
+async function restoreSelectedGroupAll() {
+	const contextPath = document.body.dataset.contextPath || "";
+
+	const activeGroup = document.querySelector(".snippet-group.active");
+	let groupId = activeGroup?.dataset?.id;
+
+	if (!groupId) {
+		const picker = document.getElementById("group-picker");
+		groupId = picker?.value?.trim();
 	}
+
+	if (!groupId) {
+		alert("復元するグループが選択されていません");
+		return;
+	}
+
+	if (!confirm(`グループID ${groupId} を復元しますか？`)) return;
+
+	const res = await fetch(`${contextPath}/SnippetRestoreAllServlet`, {
+		method: "POST",
+		headers: { "Content-Type": "application/x-www-form-urlencoded" },
+		body: "groupId=" + encodeURIComponent(groupId)
+	});
+
+	if (!res.ok) throw new Error("SnippetRestoreAllServlet failed: " + res.status);
 
 	location.reload();
 }
@@ -409,11 +582,9 @@ async function deleteSelectedGroup() {
 // クリックイベント（data-action 優先 / 旧クラス互換）
 // ===============================
 document.addEventListener("click", (e) => {
-	// 1) data-action を最優先
 	const actionEl = e.target.closest("[data-action]");
 	const action = actionEl?.dataset?.action || "";
 
-	// 2) 旧クラス互換（data-action が付いてない場合でも動く）
 	const isDeleteGroup = !!e.target.closest(".btn-delete-group");
 	const isDeleteSnippet = !!e.target.closest(".btn-delete-snippet");
 	const isRestoreSnippet = !!e.target.closest(".btn-restore-snippet");
@@ -424,16 +595,21 @@ document.addEventListener("click", (e) => {
 		return;
 	}
 
+	if (action === "restoreGroupAll") {
+		Promise.resolve(restoreSelectedGroupAll()).catch(console.error);
+		return;
+	}
+
 	// ---- snippet 操作 ----
 	if (action === "deleteSnippet" || isDeleteSnippet) {
-		const column = e.target.closest(".code-column");
+		const column = e.target.closest('[data-role="snippetColumn"]') || e.target.closest(".code-column");
 		if (!column) return;
 		Promise.resolve(deleteSnippet(column)).catch(console.error);
 		return;
 	}
 
 	if (action === "restoreSnippet" || isRestoreSnippet) {
-		const column = e.target.closest(".code-column");
+		const column = e.target.closest('[data-role="snippetColumn"]') || e.target.closest(".code-column");
 		if (!column) return;
 		Promise.resolve(restoreSnippet(column)).catch(console.error);
 		return;
@@ -448,16 +624,11 @@ document.addEventListener("click", (e) => {
 		removeCodeBlock();
 		return;
 	}
-	// normalizeColumns は initNormalizeButton() が click を張るのでここでは不要
 });
 
 
 // ===============================
-// スニペット並び替え（group2）【修正版】
-// - Pointer Events で「掴み」を安定
-// - ドラッグ中は resizer を外す（並び替え対象を code-column のみに）
-// - ドロップ時：UI復元 → 保存（保存失敗でもUIは維持）
-// - 見た目が動かない場合の保険：code-columns を横並び化
+// スニペット並び替え（group2）
 // ===============================
 function initSnippetReorder() {
 	if (initSnippetReorder._inited) return;
@@ -466,7 +637,6 @@ function initSnippetReorder() {
 	let draggingCol = null;
 	let parentCols = null;
 
-	// ★保険：group2 の .code-columns が横並びでないと「入れ替えても見えない」
 	document.querySelectorAll(".group2 .code-columns").forEach(cols => {
 		const cs = window.getComputedStyle(cols);
 		if (cs.display !== "flex") cols.style.display = "flex";
@@ -493,11 +663,8 @@ function initSnippetReorder() {
 		const rect = targetCol.getBoundingClientRect();
 		const before = e.clientX < rect.left + rect.width / 2;
 
-		if (before) {
-			parentCols.insertBefore(draggingCol, targetCol);
-		} else {
-			parentCols.insertBefore(draggingCol, targetCol.nextElementSibling);
-		}
+		if (before) parentCols.insertBefore(draggingCol, targetCol);
+		else parentCols.insertBefore(draggingCol, targetCol.nextElementSibling);
 	}
 
 	function cleanupPointer() {
@@ -537,8 +704,8 @@ function initSnippetReorder() {
 		const handle = e.target.closest(".drag-handle");
 		if (!handle) return;
 
-		// 編集モード中は並び替え禁止
 		if (document.body.classList.contains("is-editing")) return;
+		if (document.body.classList.contains("is-trash")) return;
 
 		const col = handle.closest(".group2 .code-column");
 		const cols = col?.closest(".group2 .code-columns");
@@ -562,11 +729,7 @@ function initSnippetReorder() {
 
 
 // ===============================
-// 削除済スニペット表示トグル（既存）＋ グループ自動スキップ（追加）
-//  - 表示モード：今まで通り（削除済も含めて全部表示）
-//  - 隠すモード：削除済（TRUE）を隠す ＋ 結果0本のグループは非表示
-//      * 全TRUEグループ → 非表示
-//      * 登録0件グループ → 非表示
+// 削除済スニペット表示トグル（状態保持つき）
 // ===============================
 function initDeletedToggle() {
 	const btn = document.getElementById('toggle-deleted-btn');
@@ -576,46 +739,54 @@ function initDeletedToggle() {
 	const container = document.getElementById('group-container');
 	if (!container) return;
 
-	// mode: "showDeleted" | "hideDeleted"
-	btn.dataset.mode = btn.dataset.mode || 'showDeleted';
+	// ★保存済み状態を復元（ゴミ箱中は強制 showDeleted）
+	const saved = localStorage.getItem(STORAGE_TOGGLE_KEY);
+	btn.dataset.mode = saved || btn.dataset.mode || 'showDeleted';
 
 	const apply = () => {
+		// ゴミ箱モード中は強制 showDeleted（保存もしない）
+		if (document.body.classList.contains("is-trash")) {
+			btn.dataset.mode = 'showDeleted';
+		}
+
 		const hideDeleted = btn.dataset.mode === 'hideDeleted';
 
-		// 1) まず「削除済スニペット（TRUE）を隠す/表示する」＝今までの機能
 		const deletedCols = container.querySelectorAll('.code-column.deleted');
 		deletedCols.forEach(col => {
 			col.style.display = hideDeleted ? 'none' : '';
 		});
 
-		// 2) 追加：隠すモードのときだけ、表示できる列が0本のグループを丸ごと非表示
 		const groups = container.querySelectorAll('[data-role="snippetGroup"]');
 		groups.forEach(groupEl => {
 			if (!hideDeleted) {
-				// 表示モード：今まで通り（グループも必ず表示）
 				groupEl.style.display = '';
 				return;
 			}
-
-			// 隠すモード：
-			// 表示対象 = 「削除済ではない code-column」が1つでもあるグループ
-			// ・全TRUE → 0本 → 非表示
-			// ・0件   → 0本 → 非表示
 			const hasVisibleColumn = !!groupEl.querySelector('.code-column:not(.deleted)');
 			groupEl.style.display = hasVisibleColumn ? '' : 'none';
 		});
 
-		// ボタン文言（好きに変えてOK）
 		btn.textContent = hideDeleted ? '削除済スニペットを表示' : '削除済スニペットを隠す';
+
+		// ★通常時のみ保存
+		if (!document.body.classList.contains("is-trash")) {
+			localStorage.setItem(STORAGE_TOGGLE_KEY, btn.dataset.mode);
+		}
 	};
 
 	btn.addEventListener('click', () => {
+		// ゴミ箱中はトグルさせない（迷わせない）
+		if (document.body.classList.contains("is-trash")) {
+			btn.dataset.mode = 'showDeleted';
+			apply();
+			return;
+		}
+
 		btn.dataset.mode =
 			(btn.dataset.mode === 'hideDeleted') ? 'showDeleted' : 'hideDeleted';
 		apply();
 	});
 
-	// 削除/復元/追加でDOMが変わっても追従
 	const mo = new MutationObserver(() => apply());
 	mo.observe(container, { childList: true, subtree: true, attributes: true });
 
@@ -643,7 +814,7 @@ function rebuildResizers(colsContainer) {
 
 
 // ===============================
-// DB保存
+// DB保存（並び替え）
 // ===============================
 async function saveSnippetOrder(groupId, ids) {
 	const contextPath = document.body.dataset.contextPath || "";
