@@ -1,3 +1,4 @@
+<%-- ファイル名: /WEB-INF/jsp/snippetList.jsp --%>
 <%@ page contentType="text/html; charset=UTF-8"%>
 <%@ page import="java.util.List"%>
 <%@ page import="java.util.Map"%>
@@ -21,9 +22,13 @@ if (selectedGroupId == null)
 SnippetGroup selectedGroup = (SnippetGroup) request.getAttribute("selectedGroup");
 List<CodeSnippet> snippets = (List<CodeSnippet>) request.getAttribute("snippets");
 
+// ★初期は「削除済も含める」を ON にする
 Boolean includeDeleted = (Boolean) request.getAttribute("includeDeleted");
 if (includeDeleted == null)
-	includeDeleted = false;
+	includeDeleted = true;
+
+// ★ゴミ箱モード判定（グループ自体が deleted=true のとき）
+boolean trashMode = (selectedGroup != null && selectedGroup.isDeleted());
 %>
 
 <!DOCTYPE html>
@@ -114,7 +119,7 @@ body.snippet-list-page {
 }
 
 .snippet-list-page .trash {
-	flex: 0 0 200px; /* ★固定高さ（好みで調整） */
+	flex: 0 0 200px;
 	border-top: 1px solid #eee;
 	padding: 8px;
 	background: #fafafa;
@@ -135,7 +140,7 @@ body.snippet-list-page {
 }
 
 .snippet-list-page .trash-list {
-	overflow: auto; /* ★中だけスクロール */
+	overflow: auto;
 	min-height: 0;
 	display: grid;
 	gap: 6px;
@@ -276,6 +281,183 @@ body.snippet-list-page {
 .snippet-list-page .link:hover {
 	text-decoration: underline;
 }
+
+/* =========================
+   ★ボタン表示を整える
+========================= */
+.snippet-list-page .content-actions {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+.snippet-list-page .content-actions .mode-badge {
+	font-size: 12px;
+	opacity: .75;
+	padding: 4px 8px;
+	border: 1px solid #eee;
+	border-radius: 999px;
+	background: #fafafa;
+}
+
+.snippet-list-page .btn {
+	padding: 6px 10px;
+	border-radius: 10px;
+	border: 1px solid #ddd;
+	background: #fff;
+	cursor: pointer;
+	font-size: 12px;
+	line-height: 1.2;
+	white-space: nowrap;
+}
+
+.snippet-list-page .btn:disabled {
+	opacity: .45;
+	cursor: not-allowed;
+}
+
+.snippet-list-page .btn--ghost {
+	background: #fff;
+}
+
+.snippet-list-page .btn--secondary {
+	background: #f7f7f7;
+}
+
+.snippet-list-page .btn--primary {
+	background: #111;
+	color: #fff;
+	border-color: #111;
+}
+
+.snippet-list-page .btn--danger {
+	background: #fff;
+	border-color: #f2b8b5;
+}
+
+.snippet-list-page .btn--sm {
+	padding: 6px 10px;
+	font-size: 12px;
+}
+
+.snippet-list-page .btn-group {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+.snippet-list-page .btn-sep {
+	width: 1px;
+	height: 22px;
+	background: #eee;
+	margin: 0 2px;
+}
+
+@media ( max-width : 780px) {
+	.snippet-list-page .toolbar input[type="text"] {
+		width: 100%;
+	}
+	.snippet-list-page .content-header {
+		flex-direction: column;
+		align-items: flex-start;
+	}
+	.snippet-list-page .content-actions {
+		justify-content: flex-start;
+	}
+}
+
+/* =========================
+   codeForm 風：削除済み表示トグル
+========================= */
+.snippet-list-page .toggle-bar {
+	display: inline-flex;
+	gap: 8px;
+	flex-wrap: wrap;
+	align-items: center;
+}
+
+.snippet-list-page .toggle-label {
+	font-size: 12px;
+	opacity: .75;
+	margin-right: 4px;
+}
+
+.snippet-list-page .toggle-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding: 6px 10px;
+	border-radius: 10px;
+	border: 1px solid #ddd;
+	background: #fff;
+	cursor: pointer;
+	font-size: 12px;
+	line-height: 1.2;
+	text-decoration: none;
+	color: inherit;
+	white-space: nowrap;
+}
+
+.snippet-list-page .toggle-btn:hover {
+	background: #f7f7f7;
+}
+
+.snippet-list-page .toggle-btn.is-active {
+	background: #111;
+	color: #fff;
+	border-color: #111;
+}
+
+.snippet-list-page .toggle-help {
+	font-size: 12px;
+	opacity: .7;
+}
+
+/* =========================
+   削除済スニペットの視覚区別（opacityを使わない）
+   - カード背景だけ薄グレー
+   - 通常要素は薄く
+   - 復元/完全削除ボタンはクリアに
+========================= */
+.snippet-list-page .card.is-deleted {
+	background: #f3f3f3; /* もっと「削除済」感 */
+	border-color: #e2e2e2;
+}
+
+/* タイトルは取り消し線＋少し薄く */
+.snippet-list-page .card.is-deleted .card-title {
+	text-decoration: none;
+	opacity: .5;
+}
+
+/* メタ情報も少し薄く */
+.snippet-list-page .card.is-deleted .card-meta {
+	opacity: .5;
+}
+
+/* 削除済カード内の「通常ボタン（表示/編集など）」は薄グレーに */
+.snippet-list-page .card.is-deleted .card-actions .btn--secondary {
+	opacity: .45;
+	filter: grayscale(1);
+}
+
+/* ✅復元・完全削除はクリアに（薄グレーに負けない） */
+.snippet-list-page .card.is-deleted .card-actions .btn-restore-snippet,
+	.snippet-list-page .card.is-deleted .card-actions .btn-hard-delete-snippet
+	{
+	opacity: 1;
+	filter: none;
+}
+
+/* hover も通常どおり */
+.snippet-list-page .card.is-deleted .card-actions .btn-restore-snippet:hover,
+	.snippet-list-page .card.is-deleted .card-actions .btn-hard-delete-snippet:hover
+	{
+	background: #f7f7f7;
+}
 </style>
 </head>
 
@@ -299,9 +481,8 @@ body.snippet-list-page {
 
 			<div class="row">
 				表示: <label><input type="radio" checked> 通常</label> <label><input
-					type="radio"> 隠すモード</label> <label style="margin-left: 12px;">
-					<input type="checkbox"> 削除済みも表示
-				</label> 並び: <select>
+					type="radio"> 隠すモード</label> <label style="margin-left: 12px;"><input
+					type="checkbox"> 削除済みも表示</label> 並び: <select>
 					<option>更新日（新→古）</option>
 					<option>更新日（古→新）</option>
 					<option>タイトル順</option>
@@ -316,9 +497,6 @@ body.snippet-list-page {
 
 				<div class="sidebar-body">
 
-					<!-- =========================
-					     上：通常グループ（スクロール）
-					     ========================= -->
 					<div class="group-list">
 						<div class="cat-title">カテゴリ</div>
 
@@ -330,7 +508,6 @@ body.snippet-list-page {
 
 						<%
 						List<SnippetGroup> gs = (groupsByCategory == null) ? null : groupsByCategory.get(c.getId());
-
 						if (gs != null && !gs.isEmpty()) {
 							for (SnippetGroup g : gs) {
 								String active = String.valueOf(g.getId()).equals(selectedGroupId) ? "active" : "";
@@ -349,17 +526,11 @@ body.snippet-list-page {
 						</div>
 						<%
 						}
-						%>
-
-						<%
 						} // for category
 						} // if categories
 						%>
 					</div>
 
-					<!-- =========================
-					     下：ゴミ箱（固定）
-					     ========================= -->
 					<div class="trash">
 						<div class="trash-title">
 							<span>🗑 ゴミ箱（削除済みグループ）</span> <span class="muted"><%=(deletedGroups == null ? 0 : deletedGroups.size())%></span>
@@ -399,21 +570,34 @@ body.snippet-list-page {
 					</div>
 
 					<div class="content-actions">
-						<button class="btn btn--ghost btn--sm btn-restore-all"
-							type="button" data-group-id="<%=selectedGroupId%>"
-							<%=((selectedGroup == null) ? "disabled" : "")%>>
-							削除済を全復元</button>
+						<%
+						if (trashMode) {
+						%>
+						<span class="mode-badge">🗑 ゴミ箱モード</span>
+						<div class="btn-group">
+							<button class="btn btn--ghost btn--sm btn-restore-all"
+								type="button" data-group-id="<%=selectedGroupId%>"
+								<%=((selectedGroup == null) ? "disabled" : "")%>>
+								グループをもとに戻す</button>
 
+							<span class="btn-sep" aria-hidden="true"></span>
 
-						<button class="btn btn--danger btn--sm btn-delete-group"
-							type="button"
-							<%=(selectedGroup == null || selectedGroup.isDeleted() ? "disabled" : "")%>
-							data-group-id="<%=selectedGroupId%>">このグループを一括削除（論理）</button>
-
-						<button class="btn btn--danger btn--sm btn-hard-delete-all"
-							type="button" data-group-id="<%=selectedGroupId%>"
-							<%=(selectedGroupId.isEmpty() ? "disabled" : "")%>>
-							削除済を全完全削除</button>
+							<button class="btn btn--danger btn--sm btn-hard-delete-all"
+								type="button" data-group-id="<%=selectedGroupId%>"
+								<%=((selectedGroup == null) ? "disabled" : "")%>>
+								削除済を全完全削除</button>
+						</div>
+						<%
+						} else {
+						%>
+						<div class="btn-group">
+							<button class="btn btn--danger btn--sm btn-delete-group"
+								type="button" <%=((selectedGroup == null) ? "disabled" : "")%>
+								data-group-id="<%=selectedGroupId%>">ゴミ箱へ移動</button>
+						</div>
+						<%
+						}
+						%>
 					</div>
 				</div>
 
@@ -431,19 +615,37 @@ body.snippet-list-page {
 							</span>
 
 							<button class="btn btn--primary btn--sm" type="button"
-								<%=(selectedGroup == null ? "disabled" : "")%>>＋
-								このグループに追加</button>
+								<%=((selectedGroup == null || trashMode) ? "disabled" : "")%>>
+								＋ このグループに追加</button>
 						</div>
 
 						<div class="section-sub">
 							<%
 							String base = request.getContextPath() + "/snippetList";
-							String gid = selectedGroupId.isEmpty() ? "" : ("?groupId=" + selectedGroupId);
-							String on = selectedGroupId.isEmpty() ? "" : ("?groupId=" + selectedGroupId + "&includeDeleted=1");
+
+							String urlOff = base + (selectedGroupId.isEmpty() ? "" : ("?groupId=" + selectedGroupId + "&includeDeleted=0"));
+
+							String urlOn = base
+									+ (selectedGroupId.isEmpty() ? ("?includeDeleted=1") : ("?groupId=" + selectedGroupId + "&includeDeleted=1"));
+
+							String offActive = includeDeleted ? "" : "is-active";
+							String onActive = includeDeleted ? "is-active" : "";
 							%>
-							<a class="link" href="<%=base + gid%>">削除済みを含めない</a>
-							&nbsp;|&nbsp; <a class="link" href="<%=base + on%>">削除済みも含める</a>
-							<%=includeDeleted ? "（ON）" : "（OFF）"%>
+
+							<div class="toggle-bar">
+								<span class="toggle-label">表示:</span> <a
+									class="toggle-btn <%=onActive%>" href="<%=urlOn%>">削除済みも含める</a>
+								<a class="toggle-btn <%=offActive%>" href="<%=urlOff%>">削除済みを隠す</a>
+
+								<span class="toggle-help"><%=includeDeleted ? "（ON）" : "（OFF）"%></span>
+								<%
+								if (trashMode) {
+								%>
+								<span class="toggle-help">※ゴミ箱モード</span>
+								<%
+								}
+								%>
+							</div>
 						</div>
 
 						<div class="cards">
@@ -468,8 +670,9 @@ body.snippet-list-page {
 							<%
 							} else {
 							for (CodeSnippet s : snippets) {
+								String cardCls = "card" + (s.isDeleted() ? " is-deleted" : "");
 							%>
-							<div class="card">
+							<div class="<%=cardCls%>">
 								<div class="card-title"><%=HtmlEscapeUtil.escapeAndNormalize(s.getTitle())%></div>
 
 								<div class="card-meta">
@@ -482,6 +685,20 @@ body.snippet-list-page {
 									<button class="btn btn--secondary btn--sm" type="button">編集</button>
 
 									<%
+									if (trashMode) {
+										// ゴミ箱内：個別は「完全削除」だけ
+										if (s.isDeleted()) {
+									%>
+									<button class="btn btn--danger btn--sm btn-hard-delete-snippet"
+										type="button" data-snippet-id="<%=s.getId()%>">個別完全削除</button>
+									<%
+									} else {
+									%>
+									<div class="muted">※このスニペットは削除済みではありません</div>
+									<%
+									}
+									} else {
+									// 通常：従来どおり
 									if (s.isDeleted()) {
 									%>
 									<button class="btn btn--ghost btn--sm btn-restore-snippet"
@@ -496,6 +713,7 @@ body.snippet-list-page {
 										type="button" data-snippet-id="<%=s.getId()%>">削除</button>
 									<%
 									}
+									}
 									%>
 								</div>
 							</div>
@@ -504,6 +722,7 @@ body.snippet-list-page {
 							}
 							%>
 						</div>
+
 					</div>
 				</div>
 			</section>
@@ -513,121 +732,165 @@ body.snippet-list-page {
 		<footer class="footer"> 表示件数: - / 最終更新: - </footer>
 	</div>
 
-	<!-- 既存JS：そのまま残す（後で統合推奨） -->
 	<script>
 document.addEventListener("click", async (e) => {
-  const restoreBtn = e.target.closest(".btn-restore-snippet");
-  const deleteBtn  = e.target.closest(".btn-delete-snippet");
-  const hardBtn    = e.target.closest(".btn-hard-delete-snippet");
-
-  if (!restoreBtn && !deleteBtn && !hardBtn) return;
-
-  const btn = restoreBtn || deleteBtn || hardBtn;
-  const snippetId = btn.dataset.snippetId;
-  if (!snippetId) return;
-
+  // 共通：contextPath
   let contextPath = document.body.dataset.contextPath || "";
   if (contextPath === "/") contextPath = "";
 
-  const url = restoreBtn
-    ? (contextPath + "/SnippetRestoreServlet")
-    : deleteBtn
-      ? (contextPath + "/SnippetDeleteServlet")
-      : (contextPath + "/SnippetHardDeleteServlet");
+  // ==================================================
+  // 1) スニペット個別（復元 / 論理削除 / 完全削除）
+  // ==================================================
+  const restoreSnippetBtn = e.target.closest(".btn-restore-snippet");
+  const deleteSnippetBtn  = e.target.closest(".btn-delete-snippet");
+  const hardSnippetBtn    = e.target.closest(".btn-hard-delete-snippet");
 
-  if (hardBtn) {
-    if (!confirm("このスニペットを完全削除しますか？（元に戻せません）")) return;
-  }
+  if (restoreSnippetBtn || deleteSnippetBtn || hardSnippetBtn) {
+    const btn = restoreSnippetBtn || deleteSnippetBtn || hardSnippetBtn;
+    const snippetId = btn.dataset.snippetId;
+    if (!snippetId) return;
 
-  btn.disabled = true;
+    btn.disabled = true;
 
-  try {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: "snippetId=" + encodeURIComponent(snippetId)
-    });
+    try {
+      // A) 完全削除
+      if (hardSnippetBtn) {
+        if (!confirm("このスニペットを完全削除しますか？（元に戻せません）")) {
+          btn.disabled = false;
+          return;
+        }
 
-    if (!res.ok) {
-      const text = await res.text().catch(() => "");
-      console.error("request failed", { url, status: res.status, text });
-      alert(`${restoreBtn ? "復元" : deleteBtn ? "削除" : "完全削除"}失敗: ${res.status}`);
+        const res = await fetch(contextPath + "/SnippetHardDeleteServlet", {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: "snippetId=" + encodeURIComponent(snippetId)
+        });
+
+        if (!res.ok) {
+          const text = await res.text().catch(() => "");
+          console.error("hard delete failed", { status: res.status, text });
+          alert(`完全削除失敗: ${res.status}`);
+          btn.disabled = false;
+          return;
+        }
+
+        location.reload();
+        return;
+      }
+
+      // B) 復元
+      if (restoreSnippetBtn) {
+        const res = await fetch(contextPath + "/SnippetRestoreServlet", {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: "snippetId=" + encodeURIComponent(snippetId)
+        });
+
+        if (!res.ok) {
+          const text = await res.text().catch(() => "");
+          console.error("restore failed", { status: res.status, text });
+          alert(`復元失敗: ${res.status}`);
+          btn.disabled = false;
+          return;
+        }
+
+        location.reload();
+        return;
+      }
+
+      // C) 論理削除（2段階）
+      if (deleteSnippetBtn) {
+        // 1) 判定だけ（削除しない）を要求：SnippetDeleteServlet 側がこの仕様である必要あり
+        const res = await fetch(contextPath + "/SnippetDeleteServlet", {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: "snippetId=" + encodeURIComponent(snippetId)
+        });
+
+        if (!res.ok) {
+          const text = await res.text().catch(() => "");
+          console.error("delete check failed", { status: res.status, text });
+          alert(`削除失敗: ${res.status}`);
+          btn.disabled = false;
+          return;
+        }
+
+        let data = null;
+        try {
+          data = await res.json();
+        } catch (err) {
+          // JSONじゃない＝従来（ここで削除してる）なら、最後の1件制御はできないのでリロード
+          location.reload();
+          return;
+        }
+
+        // needsConfirm==true なら、ここで最終確認（いいえなら削除キャンセル）
+        if (data && data.needsConfirm) {
+          const ok = confirm(
+            "このグループ内の有効スニペットが0件になります。\n" +
+            "グループをゴミ箱へ移動しますか？"
+          );
+
+          if (!ok) {
+            // ★いいえ：最後の1つの削除もキャンセル
+            btn.disabled = false;
+            return;
+          }
+
+          // はい：削除確定＆グループもゴミ箱へ
+          const res2 = await fetch(contextPath + "/SnippetDeleteServlet", {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body:
+              "snippetId=" + encodeURIComponent(snippetId) +
+              "&confirmLast=1&moveGroup=1"
+          });
+
+          if (!res2.ok) {
+            const t2 = await res2.text().catch(() => "");
+            console.error("confirm delete failed", { status: res2.status, t2 });
+            alert("削除確定に失敗しました: " + res2.status);
+            btn.disabled = false;
+            return;
+          }
+
+          location.reload();
+          return;
+        }
+
+        // needsConfirm が無い＝通常削除完了
+        location.reload();
+        return;
+      }
+
+    } catch (err) {
+      console.error("Fetch error:", err);
+      alert("通信に失敗しました");
       btn.disabled = false;
       return;
     }
-
-    location.reload();
-
-  } catch (err) {
-    console.error("Fetch error:", err);
-    alert("通信に失敗しました");
-    btn.disabled = false;
-  }
-});
-	</script>
-
-	<script>
-document.addEventListener("click", async (e) => {
-  const btnRestoreAll = e.target.closest(".btn-restore-all");
-  const btnHardAll    = e.target.closest(".btn-hard-delete-all");
-  if (!btnRestoreAll && !btnHardAll) return;
-
-  const btn = btnRestoreAll || btnHardAll;
-  const groupId = btn.dataset.groupId;
-  if (!groupId) return;
-
-  let contextPath = document.body.dataset.contextPath || "";
-  if (contextPath === "/") contextPath = "";
-
-  const url = btnRestoreAll
-    ? (contextPath + "/SnippetRestoreAllServlet")
-    : (contextPath + "/SnippetHardDeleteAllServlet");
-
-  if (btnHardAll) {
-    if (!confirm("このグループの削除済スニペットを全て完全削除しますか？（元に戻せません）")) return;
   }
 
-  btn.disabled = true;
+  // ==================================================
+  // 2) グループ：もとに戻す（全復元） / 削除済を全完全削除
+  // ==================================================
+  const restoreAllBtn = e.target.closest(".btn-restore-all");
+  const hardDeleteAllBtn = e.target.closest(".btn-hard-delete-all");
 
-  try {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: "groupId=" + encodeURIComponent(groupId)
-    });
-
-    if (!res.ok) {
-      const text = await res.text().catch(() => "");
-      console.error("bulk request failed", { url, status: res.status, text });
-      alert(`一括処理失敗: ${res.status}`);
-      btn.disabled = false;
-      return;
-    }
-
-    location.reload();
-
-  } catch (err) {
-    console.error("Fetch error:", err);
-    alert("通信に失敗しました");
-    btn.disabled = false;
-  }
-});
-</script>
-
-	<script>
-document.addEventListener("click", async (e) => {
-  const groupDeleteBtn = e.target.closest(".btn-delete-group");
-  if (groupDeleteBtn) {
-    const groupId = groupDeleteBtn.dataset.groupId;
+  if (restoreAllBtn || hardDeleteAllBtn) {
+    const btn = restoreAllBtn || hardDeleteAllBtn;
+    const groupId = btn.dataset.groupId;
     if (!groupId) return;
 
-    if (!confirm(`グループID ${groupId} のスニペットを一括削除（論理）しますか？`)) return;
+    const url = restoreAllBtn
+      ? (contextPath + "/SnippetRestoreAllServlet")
+      : (contextPath + "/SnippetHardDeleteAllServlet");
 
-    let contextPath = document.body.dataset.contextPath || "";
-    if (contextPath === "/") contextPath = "";
-    const url = contextPath + "/SnippetGroupDeleteServlet";
+    if (hardDeleteAllBtn) {
+      if (!confirm("このグループの削除済スニペットを全て完全削除しますか？（元に戻せません）")) return;
+    }
 
-    groupDeleteBtn.disabled = true;
+    btn.disabled = true;
 
     try {
       const res = await fetch(url, {
@@ -638,19 +901,59 @@ document.addEventListener("click", async (e) => {
 
       if (!res.ok) {
         const text = await res.text().catch(() => "");
-        console.error("group delete failed", { url, status: res.status, text });
-        alert(`一括削除失敗: ${res.status}`);
-        groupDeleteBtn.disabled = false;
+        console.error("group bulk failed", { url, status: res.status, text });
+        alert(`一括処理失敗: ${res.status}`);
+        btn.disabled = false;
         return;
       }
 
       location.reload();
+      return;
+
     } catch (err) {
       console.error("Fetch error:", err);
       alert("通信に失敗しました");
-      groupDeleteBtn.disabled = false;
+      btn.disabled = false;
+      return;
     }
-    return;
+  }
+
+  // ==================================================
+  // 3) グループ：ゴミ箱へ移動（論理削除）
+  // ==================================================
+  const groupTrashMoveBtn = e.target.closest(".btn-delete-group");
+  if (groupTrashMoveBtn) {
+    const groupId = groupTrashMoveBtn.dataset.groupId;
+    if (!groupId) return;
+
+    if (!confirm(`グループID ${groupId} をゴミ箱へ移動しますか？`)) return;
+
+    groupTrashMoveBtn.disabled = true;
+
+    try {
+      const res = await fetch(contextPath + "/SnippetGroupDeleteServlet", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: "groupId=" + encodeURIComponent(groupId)
+      });
+
+      if (!res.ok) {
+        const text = await res.text().catch(() => "");
+        console.error("group delete failed", { status: res.status, text });
+        alert(`ゴミ箱移動に失敗: ${res.status}`);
+        groupTrashMoveBtn.disabled = false;
+        return;
+      }
+
+      location.reload();
+      return;
+
+    } catch (err) {
+      console.error("Fetch error:", err);
+      alert("通信に失敗しました");
+      groupTrashMoveBtn.disabled = false;
+      return;
+    }
   }
 });
 </script>

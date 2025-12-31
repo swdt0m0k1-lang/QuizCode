@@ -53,7 +53,9 @@ public class SnippetListServlet extends HttpServlet {
 			if (selectedGroupId == null)
 				selectedGroupId = "";
 
-			boolean includeDeleted = "1".equals(request.getParameter("includeDeleted"));
+			// ★変更点：デフォルトON（パラメータ無しなら true）
+			String includeDeletedParam = request.getParameter("includeDeleted");
+			boolean includeDeleted = (includeDeletedParam == null) ? true : "1".equals(includeDeletedParam);
 
 			SnippetGroup selectedGroup = null;
 			List<CodeSnippet> snippets = null;
