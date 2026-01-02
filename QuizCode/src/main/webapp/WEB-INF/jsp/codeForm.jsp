@@ -281,9 +281,9 @@ body.resizing-active .drag-handle {
 				<!-- 左側：グループ情報 -->
 				<div class="group1-info group1-info--stack"
 					data-role="groupPickerInfo">
-					<label for="group-picker">登録されたグループ:</label> <input type="number"
-						id="group-picker" data-role="groupPicker" min="1"
-						placeholder="ID入力またはホイールで選択">
+					<a href="snippetList">一覧ページへ</a> <label for="group-picker">登録されたグループ:</label>
+					<input type="number" id="group-picker" data-role="groupPicker"
+						min="1" placeholder="ID入力またはホイールで選択">
 
 					<div id="hint" data-role="groupPickerHint">
 						入力が空のとき、ホイールで<br> グループIDを選択できます
@@ -372,13 +372,21 @@ body.resizing-active .drag-handle {
 								<%
 								if (!s.isDeleted()) {
 								%>
-								<button type="button"
-									class="btn btn--secondary btn--sm btn-edit-snippet"
-									data-action="editSnippet">編集</button>
+								<div class="snippet-actions" data-role="snippetActions">
+									<button type="button"
+										class="btn btn--secondary btn--sm btn-edit-snippet"
+										data-action="editSnippet">編集</button>
 
-								<button type="button"
-									class="btn btn--danger btn--sm btn-delete-snippet"
-									data-action="deleteSnippet">削除</button>
+									<!-- ★追加ボタン -->
+									<button type="button"
+										class="btn btn--secondary btn--sm btn-add-snippet"
+										data-action="addSnippet">追加</button>
+
+									<button type="button"
+										class="btn btn--danger btn--sm btn-delete-snippet"
+										data-action="deleteSnippet">削除</button>
+								</div>
+
 								<%
 								} else {
 								%>
@@ -409,10 +417,18 @@ body.resizing-active .drag-handle {
 					<%
 					} else {
 					%>
-					<p>このグループにはスニペットがありません</p>
+					<div class="empty-group" data-role="emptyGroup">
+						<p>このグループにはスニペットがありません</p>
+
+						<!-- ★空グループ用：groupId をボタンに埋める -->
+						<button type="button" class="btn btn--secondary btn--sm"
+							data-action="addSnippet" data-group-id="<%=group.getId()%>">
+							追加</button>
+					</div>
 					<%
 					}
 					%>
+
 				</div>
 				<%
 				}

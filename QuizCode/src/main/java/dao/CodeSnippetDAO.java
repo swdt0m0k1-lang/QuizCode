@@ -71,8 +71,6 @@ public class CodeSnippetDAO {
 		}
 		return null;
 	}
-	
-	
 
 	/* =========================
 	 * 登録系
@@ -291,6 +289,18 @@ public class CodeSnippetDAO {
 		try (Connection conn = DbUtil.getConnection();
 				PreparedStatement ps = conn.prepareStatement(sql)) {
 
+			ps.setInt(1, groupId);
+			return ps.executeUpdate();
+		}
+	}
+
+	public int hardDeleteByGroupId(Connection conn, int groupId) throws SQLException {
+		String sql = """
+				    DELETE FROM code_snippets
+				     WHERE group_id = ?
+				       AND deleted = TRUE
+				""";
+		try (PreparedStatement ps = conn.prepareStatement(sql)) {
 			ps.setInt(1, groupId);
 			return ps.executeUpdate();
 		}

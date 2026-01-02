@@ -63,6 +63,18 @@
 		});
 	}
 
+	function isTrashMode() {
+		// JSPでゴミ箱モード時だけ .mode-badge が出る想定
+		return !!document.querySelector(".mode-badge");
+	}
+
+	function getSelectedGroupId() {
+		return (document.body.dataset.selectedGroupId || "").trim();
+	}
+
+	// --------------------------------------------
+	// カードUI更新
+	// --------------------------------------------
 	function findCardBySnippetId(id) {
 		return qs('.btn-edit-snippet[data-snippet-id="' + id + '"]')?.closest(".card");
 	}
@@ -87,12 +99,9 @@
 	// --------------------------------------------
 	// 表示トグル（ボタン見た目も統一）
 	// --------------------------------------------
-	function setShowButtonOpen(btn, isOpen) {
-		// 初期状態は JSPで btn--secondary を付けている想定
-		// 開いたら btn--primary にして「閉じる」にする
+	function setShowButtonOpen(btn, open) {
 		if (!btn) return;
-
-		if (isOpen) {
+		if (open) {
 			btn.classList.remove("btn--secondary");
 			btn.classList.add("btn--primary");
 			btn.textContent = "閉じる";
@@ -178,7 +187,6 @@
 		els.panel.hidden = false;
 		els.panel.scrollIntoView({ behavior: "smooth", block: "start" });
 
-		// 現在選択グループを埋める（JSP body dataset 由来）
 		if (els.hidGid) els.hidGid.value = document.body.dataset.selectedGroupId || "";
 		if (els.hidGttl) els.hidGttl.value = document.body.dataset.selectedGroupTitle || "";
 
@@ -250,10 +258,8 @@
 		els.btnSave.disabled = true;
 
 		try {
-			// ① まずUIを仮更新
 			updateCardUI(id, title || "(無題)", code || "", nowStamp());
 
-			// ② 更新
 			const res = await fetch(ctx + "/SnippetUpdateServlet", {
 				method: "POST",
 				headers: {
@@ -275,7 +281,6 @@
 				return;
 			}
 
-			// ③ 確定値の取得
 			await sleep(200);
 
 			let latest = null;
@@ -289,11 +294,9 @@
 				console.warn("latest fetch failed", err);
 			}
 
-			// ④ UI確定
 			if (latest) {
 				const updatedAt = extractUpdatedAt(latest) || nowStamp();
 				updateCardUI(id, latest.title, latest.code, updatedAt);
-
 				els.ot.value = latest.title || "";
 				els.oc.value = latest.code || "";
 			} else {
@@ -301,7 +304,6 @@
 				els.oc.value = code;
 			}
 
-			// ⑤ 閉じる
 			closeEditor(true);
 
 		} catch (err) {
@@ -313,27 +315,8 @@
 	}
 
 	// --------------------------------------------
-	// サーブレット操作（スニペット・グループ）
+	// スニペット操作
 	// --------------------------------------------
-	async function handleSnippetHardDelete(btn) {
-		const ctx = getCtxPath();
-		const snippetId = btn?.dataset?.snippetId;
-		if (!snippetId) return;
-
-		if (!confirm("このスニペットを完全削除しますか？（元に戻せません）")) return;
-
-		btn.disabled = true;
-		try {
-			const res = await postForm(ctx + "/SnippetHardDeleteServlet", { snippetId });
-			if (!res.ok) { alert("完全削除失敗: " + res.status); return; }
-			location.reload();
-		} catch (e) {
-			console.error(e);
-			alert("通信に失敗しました");
-			btn.disabled = false;
-		}
-	}
-
 	async function handleSnippetRestore(btn) {
 		const ctx = getCtxPath();
 		const snippetId = btn?.dataset?.snippetId;
@@ -342,7 +325,12 @@
 		btn.disabled = true;
 		try {
 			const res = await postForm(ctx + "/SnippetRestoreServlet", { snippetId });
-			if (!res.ok) { alert("復元失敗: " + res.status); btn.disabled = false; return; }
+			if (!res.ok) {
+				const text = await res.text().catch(() => "");
+				alert("復元失敗: " + res.status + (text ? ("\n" + text) : ""));
+				btn.disabled = false;
+				return;
+			}
 			location.reload();
 		} catch (e) {
 			console.error(e);
@@ -362,14 +350,15 @@
 			const res = await postForm(ctx + "/SnippetDeleteServlet", { snippetId });
 
 			if (!res.ok) {
-				alert("削除失敗: " + res.status);
+				const text = await res.text().catch(() => "");
+				alert("削除失敗: " + res.status + (text ? ("\n" + text) : ""));
 				btn.disabled = false;
 				return;
 			}
 
+			// needsConfirm が来る設計ならここで対応（来なければ普通にreload）
 			let data = null;
-			try { data = await res.json(); }
-			catch { location.reload(); return; }
+			try { data = await res.json(); } catch { /* ignore */ }
 
 			if (data && data.needsConfirm) {
 				const ok = confirm(
@@ -385,13 +374,11 @@
 				});
 
 				if (!res2.ok) {
-					alert("削除確定に失敗しました: " + res2.status);
+					const t2 = await res2.text().catch(() => "");
+					alert("削除確定に失敗しました: " + res2.status + (t2 ? ("\n" + t2) : ""));
 					btn.disabled = false;
 					return;
 				}
-
-				location.reload();
-				return;
 			}
 
 			location.reload();
@@ -403,6 +390,51 @@
 		}
 	}
 
+	async function handleSnippetHardDelete(btn) {
+		const ctx = getCtxPath();
+		const snippetId = btn?.dataset?.snippetId;
+		if (!snippetId) return;
+
+		if (!confirm("このスニペットを完全削除しますか？（元に戻せません）")) return;
+
+		btn.disabled = true;
+		try {
+			// ① 個別スニペットを完全削除
+			const res = await postForm(ctx + "/SnippetHardDeleteServlet", { snippetId });
+			if (!res.ok) {
+				const text = await res.text().catch(() => "");
+				alert("完全削除失敗: " + res.status + (text ? ("\n" + text) : ""));
+				btn.disabled = false;
+				return;
+			}
+
+			// ② ゴミ箱モードなら「空ならグループも消す」を試す
+			//    ※ここで呼ぶ /SnippetGroupHardDeleteServlet は「グループだけ消す」安全版が前提
+			const groupId = getSelectedGroupId();
+			if (isTrashMode() && groupId) {
+				try {
+					const r2 = await postForm(ctx + "/SnippetGroupHardDeleteServlet", { groupId });
+					if (r2.status === 204) {
+						location.href = ctx + "/snippetList"; // groupIdを落とす
+						return;
+					}
+				} catch (e) {
+					console.warn("group hard delete try failed", e);
+				}
+			}
+
+			location.reload();
+
+		} catch (e) {
+			console.error(e);
+			alert("通信に失敗しました");
+			btn.disabled = false;
+		}
+	}
+
+	// --------------------------------------------
+	// グループ操作
+	// --------------------------------------------
 	async function handleGroupTrashMove(btn) {
 		const ctx = getCtxPath();
 		const groupId = btn?.dataset?.groupId;
@@ -414,7 +446,12 @@
 
 		try {
 			const res = await postForm(ctx + "/SnippetGroupDeleteServlet", { groupId });
-			if (!res.ok) { alert("ゴミ箱移動に失敗: " + res.status); btn.disabled = false; return; }
+			if (!res.ok) {
+				const text = await res.text().catch(() => "");
+				alert("ゴミ箱移動に失敗: " + res.status + (text ? ("\n" + text) : ""));
+				btn.disabled = false;
+				return;
+			}
 			location.reload();
 		} catch (e) {
 			console.error(e);
@@ -432,7 +469,12 @@
 
 		try {
 			const res = await postForm(ctx + "/SnippetRestoreAllServlet", { groupId });
-			if (!res.ok) { alert("一括復元失敗: " + res.status); btn.disabled = false; return; }
+			if (!res.ok) {
+				const text = await res.text().catch(() => "");
+				alert("一括復元失敗: " + res.status + (text ? ("\n" + text) : ""));
+				btn.disabled = false;
+				return;
+			}
 			location.reload();
 		} catch (e) {
 			console.error(e);
@@ -446,14 +488,36 @@
 		const groupId = btn?.dataset?.groupId;
 		if (!groupId) return;
 
-		if (!confirm("このグループの削除済スニペットを全て完全削除しますか？（元に戻せません）")) return;
+		if (!confirm(
+			"このグループの削除済スニペットを全て完全削除し、\n" +
+			"空になった場合はグループも完全削除します。\n" +
+			"（元に戻せません）\n\n" +
+			"続行しますか？"
+		)) return;
 
 		btn.disabled = true;
 
 		try {
-			const res = await postForm(ctx + "/SnippetHardDeleteAllServlet", { groupId });
-			if (!res.ok) { alert("一括完全削除失敗: " + res.status); btn.disabled = false; return; }
+			// ① まず「削除済みを全削除」(本来の役割)
+			const r1 = await postForm(ctx + "/SnippetHardDeleteAllServlet", { groupId });
+			if (!r1.ok) {
+				const text = await r1.text().catch(() => "");
+				alert("一括完全削除に失敗しました: " + r1.status + (text ? ("\n" + text) : ""));
+				btn.disabled = false;
+				return;
+			}
+
+			// ② 次に「0件ならグループ削除」
+			const r2 = await postForm(ctx + "/SnippetGroupHardDeleteServlet", { groupId });
+
+			if (r2.status === 204) {
+				location.href = ctx + "/snippetList";
+				return;
+			}
+
+			// 409(まだ残ってる)等 → グループは残す。表示更新だけ。
 			location.reload();
+
 		} catch (e) {
 			console.error(e);
 			alert("通信に失敗しました");
@@ -465,18 +529,19 @@
 	// クリックルーティング（ここが一覧の心臓）
 	// --------------------------------------------
 	async function onDocumentClick(e) {
-		// クリック対象のボタンだけ拾う（closest）
-		const restoreSnippetBtn = e.target.closest(".btn-restore-snippet");
-		const deleteSnippetBtn = e.target.closest(".btn-delete-snippet");
 		const hardSnippetBtn = e.target.closest(".btn-hard-delete-snippet");
-
 		if (hardSnippetBtn) return handleSnippetHardDelete(hardSnippetBtn);
+
+		const restoreSnippetBtn = e.target.closest(".btn-restore-snippet");
 		if (restoreSnippetBtn) return handleSnippetRestore(restoreSnippetBtn);
+
+		const deleteSnippetBtn = e.target.closest(".btn-delete-snippet");
 		if (deleteSnippetBtn) return handleSnippetDelete(deleteSnippetBtn);
 
 		const restoreAllBtn = e.target.closest(".btn-restore-all");
-		const hardDeleteAllBtn = e.target.closest(".btn-hard-delete-all");
 		if (restoreAllBtn) return handleGroupRestoreAll(restoreAllBtn);
+
+		const hardDeleteAllBtn = e.target.closest(".btn-hard-delete-all");
 		if (hardDeleteAllBtn) return handleGroupHardDeleteAll(hardDeleteAllBtn);
 
 		const groupTrashMoveBtn = e.target.closest(".btn-delete-group");
@@ -493,33 +558,25 @@
 	// init（発火タイミングの整合性）
 	// --------------------------------------------
 	function init() {
-		// 1) まず body classで「このページだけ」を保証
 		if (!document.body?.classList?.contains("snippet-list-page")) return;
 
-		// 2) dataset必須チェック（無いとAPI URL壊れる）
 		if (!document.body.dataset.contextPath) {
 			console.warn("snippet-list: data-context-path is missing");
 		}
 
-		// 3) クリックは1本だけ（デリゲーション）
 		document.addEventListener("click", onDocumentClick);
 
-		// 4) save/cancel のバインドは1回だけ
 		const els = getEditorEls();
 		if (els?.btnCancel) els.btnCancel.addEventListener("click", () => closeEditor(true));
 		if (els?.btnSave) els.btnSave.addEventListener("click", handleEditSave);
 
-		// 5) 表示ボタンの初期見た目の整合
-		//    JSPで btn--secondary を付けている想定だが、念のため整える
 		qsa(".btn-show-snippet").forEach((btn) => {
 			btn.classList.add("btn--secondary");
 			btn.classList.remove("btn--primary");
-			// テキストが「閉じる」で残ってたら事故なので戻す
 			if ((btn.textContent || "").trim() === "閉じる") btn.textContent = "表示";
 		});
 	}
 
-	// deferでも動くが、保険としてDOMContentLoadedも噛ませる（どっちでも1回しかinitされない）
 	if (document.readyState === "loading") {
 		document.addEventListener("DOMContentLoaded", init);
 	} else {

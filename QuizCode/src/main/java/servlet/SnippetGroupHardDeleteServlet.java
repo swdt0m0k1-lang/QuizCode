@@ -1,3 +1,4 @@
+// ファイル名: servlet/SnippetGroupHardDeleteServlet.java
 package servlet;
 
 import java.io.IOException;
@@ -12,14 +13,15 @@ import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-import dao.CodeSnippetDAO;
 import util.DbUtil;
 
 /**
  * ゴミ箱用：グループ物理削除（最終段階）
  * 条件:
  * - group が deleted = TRUE の場合のみ
- * - 配下スニペットが 0 件のときのみ（先に全完全削除で空にする）
+ * - 配下スニペットが 0 件のときのみ
+ * 重要:
+ * - ★このサーブレットはスニペットを一切削除しない（巻き込み防止）
  */
 @WebServlet("/SnippetGroupHardDeleteServlet")
 public class SnippetGroupHardDeleteServlet extends HttpServlet {
@@ -57,11 +59,7 @@ public class SnippetGroupHardDeleteServlet extends HttpServlet {
 					return;
 				}
 
-				// まず削除済みスニペットは消せるだけ消す（冪等）
-				CodeSnippetDAO snippetDAO = new CodeSnippetDAO();
-				snippetDAO.hardDeleteByGroupId(groupId); // deleted=true のみ消える
-
-				// 配下が残ってたら（deleted=false が残ってる or まだ件数がある）グループは消さない
+				// ★配下が0件のときのみグループを消す（deleted=false/true問わず総数）
 				if (countSnippets(conn, groupId) != 0) {
 					conn.rollback();
 					response.sendError(HttpServletResponse.SC_CONFLICT, "snippets still exist in the group");

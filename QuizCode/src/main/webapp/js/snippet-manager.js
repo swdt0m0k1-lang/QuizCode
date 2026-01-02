@@ -12,6 +12,8 @@ const MIN_COLUMN_WIDTH = 30;
 
 const STORAGE_GROUP_KEY = "codeForm.selectedGroupId";
 const STORAGE_TOGGLE_KEY = "codeForm.deletedToggleMode"; // "showDeleted" / "hideDeleted"
+const STORAGE_AUTO_EDIT_SNIPPET_KEY = "codeForm.autoEditSnippetId";
+
 
 // ===============================
 // 上下リサイズ（height方式）
@@ -576,6 +578,51 @@ async function restoreSelectedGroupAll() {
 
 	location.reload();
 }
+// ===============================
+// ★スニペット追加 → 追加直後に編集へ（リロード後に自動クリック）
+// ===============================
+async function addSnippetAndEdit(groupId) {
+	if (document.body.classList.contains("is-trash")) return;
+
+	const contextPath = document.body.dataset.contextPath || "";
+
+	const res = await fetch(`${contextPath}/SnippetAddServlet`, {
+		method: "POST",
+		headers: { "Content-Type": "application/x-www-form-urlencoded" },
+		body: "groupId=" + encodeURIComponent(groupId)
+	});
+
+	if (!res.ok) {
+		const txt = await res.text().catch(() => "");
+		console.error("SnippetAddServlet failed:", res.status, txt);
+		alert("追加に失敗しました（" + res.status + "）");
+		return;
+	}
+
+	// JSONかどうか確認（保険）
+	const ct = res.headers.get("content-type") || "";
+	if (!ct.includes("application/json")) {
+		const txt = await res.text().catch(() => "");
+		console.error("SnippetAddServlet returned non-JSON:", ct, txt);
+		alert("追加はできましたが、JSONが返っていません（SnippetAddServletを確認）");
+		location.reload();
+		return;
+	}
+
+	const data = await res.json().catch(() => null);
+	const snippetId = data?.snippetId; // ★これが必要
+
+	if (!snippetId) {
+		console.warn("SnippetAddServlet: snippetId missing", data);
+		location.reload();
+		return;
+	}
+
+	// ★リロード後に edit を自動で押すため保存
+	localStorage.setItem(STORAGE_AUTO_EDIT_SNIPPET_KEY, String(snippetId));
+
+	location.reload();
+}
 
 
 // ===============================
@@ -614,6 +661,37 @@ document.addEventListener("click", (e) => {
 		Promise.resolve(restoreSnippet(column)).catch(console.error);
 		return;
 	}
+
+	// ---- snippet 操作 ----
+	if (action === "addSnippet") {
+		e.preventDefault();
+		e.stopPropagation();
+
+		if (document.body.classList.contains("is-trash")) return;
+
+		// ★「押したボタン」そのものを確実に取る
+		const addBtn = e.target.closest('[data-action="addSnippet"]');
+
+		const column =
+			addBtn?.closest('[data-role="snippetColumn"]') ||
+			addBtn?.closest(".code-column");
+
+		// ★ボタンの data-group-id を最優先
+		const groupId =
+			addBtn?.dataset?.groupId ||
+			column?.dataset?.groupId;
+
+		if (!groupId) {
+			console.warn("addSnippet: groupId not found", { addBtn, column });
+			return;
+		}
+
+		Promise.resolve(addSnippetAndEdit(groupId)).catch(console.error);
+		return;
+	}
+
+
+
 
 	// ---- 上部入力の列操作 ----
 	if (action === "addColumn") {
@@ -840,4 +918,27 @@ document.addEventListener('DOMContentLoaded', () => {
 	initSnippetReorder();
 
 	updateButtonStates();
+
+	// =========================
+	// ★追加：リロード後に自動で編集ボタンを押す
+	// =========================
+	const autoId = localStorage.getItem(STORAGE_AUTO_EDIT_SNIPPET_KEY);
+	if (autoId) {
+		localStorage.removeItem(STORAGE_AUTO_EDIT_SNIPPET_KEY);
+
+		// ゴミ箱だと edit 無効なので保険
+		if (document.body.classList.contains("is-trash")) return;
+
+		const col = document.querySelector(
+			`[data-role="snippetColumn"][data-snippet-id="${autoId}"]`
+		);
+
+		const editBtn = col?.querySelector('[data-action="editSnippet"], .btn-edit-snippet');
+		if (editBtn) {
+			editBtn.click(); // ★codeForm-edit.js の既存処理をそのまま使う
+		} else {
+			console.warn("auto edit target not found:", autoId);
+		}
+	}
+
 });
