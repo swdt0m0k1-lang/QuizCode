@@ -146,6 +146,12 @@
 	min-width: 0;
 }
 
+.group-tools {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+}
+
 /* 並び替えハンドル */
 .drag-handle {
 	display: inline-block;
@@ -290,10 +296,8 @@ body.resizing-active .drag-handle {
 					</div>
 
 
-					<div id="selected-group" data-role="selectedGroup">
-						選択中: -
-						<%=request.getAttribute("allGroups") != null ? ((List<?>) request.getAttribute("allGroups")).size() : 0%>
-					</div>
+					<div id="selected-group" data-role="selectedGroup">選択中: -</div>
+
 				</div>
 
 				<!-- 中央：ボタン群（固定） -->
@@ -338,11 +342,16 @@ body.resizing-active .drag-handle {
 						%>
 					</div>
 
-					<div data-role="groupNormalizeArea">
+					<div data-role="groupNormalizeArea" class="group-tools">
 						<button type="button"
 							class="btn btn--secondary btn--sm btn-normalize-columns"
 							data-action="normalizeGroupColumns">均等化</button>
+
+						<button type="button" class="btn btn--secondary btn--sm"
+							data-action="addSnippet" data-group-id="<%=group.getId()%>">追加</button>
 					</div>
+
+
 
 					<%
 					if (snippets != null && !snippets.isEmpty()) {
@@ -376,11 +385,6 @@ body.resizing-active .drag-handle {
 									<button type="button"
 										class="btn btn--secondary btn--sm btn-edit-snippet"
 										data-action="editSnippet">編集</button>
-
-									<!-- ★追加ボタン -->
-									<button type="button"
-										class="btn btn--secondary btn--sm btn-add-snippet"
-										data-action="addSnippet">追加</button>
 
 									<button type="button"
 										class="btn btn--danger btn--sm btn-delete-snippet"
@@ -419,12 +423,8 @@ body.resizing-active .drag-handle {
 					%>
 					<div class="empty-group" data-role="emptyGroup">
 						<p>このグループにはスニペットがありません</p>
-
-						<!-- ★空グループ用：groupId をボタンに埋める -->
-						<button type="button" class="btn btn--secondary btn--sm"
-							data-action="addSnippet" data-group-id="<%=group.getId()%>">
-							追加</button>
 					</div>
+
 					<%
 					}
 					%>

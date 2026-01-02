@@ -73,6 +73,7 @@ boolean trashMode = (selectedGroup != null && selectedGroup.isDeleted());
 
 		<header class="header">
 			<h1>コードスニペット一覧（管理）</h1>
+
 			<div class="header-actions">
 				<a class="link" href="#">入力画面</a> | <a class="link" href="#">ログアウト</a>
 			</div>
@@ -99,7 +100,10 @@ boolean trashMode = (selectedGroup != null && selectedGroup.isDeleted());
 		<main class="main">
 
 			<aside class="sidebar">
-				<div class="sidebar-header">グループ</div>
+				<div class="sidebar-header">
+					<a href="codeForm">登録ページへ</a><br>
+					グループ
+				</div>
 
 				<div class="sidebar-body">
 

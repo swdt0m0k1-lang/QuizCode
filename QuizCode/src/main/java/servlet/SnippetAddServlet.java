@@ -15,6 +15,8 @@ import model.CodeSnippet;
 @WebServlet("/SnippetAddServlet")
 public class SnippetAddServlet extends HttpServlet {
 
+	private static final int MAX_SNIPPETS_PER_GROUP = 6;
+
 	@Override
 	protected void doPost(HttpServletRequest request, HttpServletResponse response)
 			throws ServletException, IOException {
@@ -37,18 +39,29 @@ public class SnippetAddServlet extends HttpServlet {
 
 		CodeSnippetDAO dao = new CodeSnippetDAO();
 
+		// ★追加：上限チェック（deleted含む総数）
+		final int currentCount;
+		try {
+			currentCount = dao.countByGroupId(groupId);
+		} catch (SQLException e) {
+			throw new ServletException("SnippetAdd count failed", e);
+		}
+
+		if (currentCount >= MAX_SNIPPETS_PER_GROUP) {
+			response.setStatus(HttpServletResponse.SC_CONFLICT); // 409
+			response.setContentType("application/json; charset=UTF-8");
+			response.getWriter().write(
+					"{\"error\":\"limit\",\"max\":" + MAX_SNIPPETS_PER_GROUP +
+							",\"current\":" + currentCount + "}");
+			return;
+		}
+
 		// 空スニペットを1件追加
 		CodeSnippet snippet = new CodeSnippet(
-				0,
-				groupId,
-				"",
-				"",
-				false,
-				null,
-				null);
+				0, groupId, "", "", false, null, null);
 
 		try {
-			dao.insert(snippet); // ★ここで snippet.id が採番される前提（あなたのDAOはOK）
+			dao.insert(snippet); // ★ここで snippet.id が採番される前提
 		} catch (SQLException e) {
 			throw new ServletException("SnippetAdd failed", e);
 		}

@@ -377,7 +377,7 @@ function initSnippetGroups() {
 		groups.forEach((g, n) => g.classList.toggle('active', n === index));
 
 		const groupId = groups[index].dataset.id;
-		display.textContent = '選択中: ' + groupId + ' / ' + maxGroups;
+		display.textContent = '選択中: ' + groupId;
 
 		// ★選択を保存（F5 / 削除 / 復元後に戻す用）
 		localStorage.setItem(STORAGE_GROUP_KEY, String(groupId));
@@ -581,8 +581,22 @@ async function restoreSelectedGroupAll() {
 // ===============================
 // ★スニペット追加 → 追加直後に編集へ（リロード後に自動クリック）
 // ===============================
+function getGroupSnippetCount(groupId) {
+	const groupEl = document.querySelector(`.snippet-group[data-id="${groupId}"]`);
+	if (!groupEl) return 0;
+	return groupEl.querySelectorAll('[data-role="snippetColumn"]').length;
+}
+
 async function addSnippetAndEdit(groupId) {
 	if (document.body.classList.contains("is-trash")) return;
+
+	// ★上限チェック（codeForm は MAX_COLUMNS まで）
+	const current = getGroupSnippetCount(groupId);
+	if (current >= MAX_COLUMNS) {
+		alert(`このグループは最大 ${MAX_COLUMNS} 件までです（現在 ${current} 件）`);
+		return;
+	}
+
 
 	const contextPath = document.body.dataset.contextPath || "";
 
@@ -593,11 +607,20 @@ async function addSnippetAndEdit(groupId) {
 	});
 
 	if (!res.ok) {
+		const ct = res.headers.get("content-type") || "";
+		if (ct.includes("application/json")) {
+			const data = await res.json().catch(() => null);
+			if (res.status === 409 && data?.error === "limit") {
+				alert(`このグループは最大 ${data.max} 件までです（現在 ${data.current} 件）`);
+				return;
+			}
+		}
 		const txt = await res.text().catch(() => "");
-		console.error("SnippetAddServlet failed:", res.status, txt);
 		alert("追加に失敗しました（" + res.status + "）");
+		console.error(txt);
 		return;
 	}
+
 
 	// JSONかどうか確認（保険）
 	const ct = res.headers.get("content-type") || "";

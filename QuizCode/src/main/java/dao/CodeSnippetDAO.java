@@ -52,6 +52,25 @@ public class CodeSnippetDAO {
 		return list;
 	}
 
+	public int countByGroupId(int groupId) throws SQLException {
+		String sql = """
+				    SELECT COUNT(*)
+				      FROM CODE_SNIPPETS
+				     WHERE GROUP_ID = ?
+				""";
+
+		try (Connection con = DbUtil.getConnection();
+				PreparedStatement ps = con.prepareStatement(sql)) {
+
+			ps.setInt(1, groupId);
+
+			try (ResultSet rs = ps.executeQuery()) {
+				rs.next();
+				return rs.getInt(1);
+			}
+		}
+	}
+
 	public CodeSnippet findById(int id) throws SQLException {
 		String sql = """
 					SELECT id, group_id, title, code, deleted, created_at, updated_at, sort_order
