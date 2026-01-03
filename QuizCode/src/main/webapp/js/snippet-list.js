@@ -13,7 +13,6 @@
  */
 const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 
-
 (function() {
 	// 二重読み込み対策（超重要）
 	if (window.__SNIPPET_LIST_INITED__) return;
@@ -87,6 +86,8 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 
 	// ★編集状態（新規/既存の判定）
 	let __editingIsNew = false;
+
+
 
 	// --------------------------------------------
 	// 検索
@@ -266,12 +267,33 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 		if (!snippetId) return;
 
 		const card = showBtn.closest(".card");
-		const box = card?.querySelector('.snippet-preview[data-snippet-id="' + snippetId + '"]');
+
+		// ①カード内にあればそれを使う
+		let box = card?.querySelector('.snippet-preview[data-snippet-id="' + snippetId + '"]');
+
+		// ②なければ（表ビュー）表のプレビュー行を使う
+		if (!box) {
+			const row = showBtn.closest("tr");
+			const previewRow = row?.nextElementSibling;
+			const okRow = previewRow && previewRow.classList.contains("preview-row")
+				&& previewRow.dataset.snippetId === snippetId;
+
+			if (okRow) {
+				previewRow.hidden = false; // 行を出す
+				box = previewRow.querySelector('.snippet-preview[data-snippet-id="' + snippetId + '"]');
+			}
+		}
+
 		if (!box) return;
 
 		// 閉じる
 		if (!box.hidden) {
 			box.hidden = true;
+
+			// 表ビューなら行も閉じる
+			const pr = box.closest("tr.preview-row");
+			if (pr) pr.hidden = true;
+
 			setShowButtonOpen(showBtn, false);
 			return;
 		}
@@ -471,7 +493,6 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 		card.dataset.title = (title ?? "");
 		card.dataset.updated = (updatedAt || nowStamp());
 		card.dataset.deleted = "0";
-
 
 		card.innerHTML = `
 			<div class="card-title">${displayTitle(title ?? "")}</div>
@@ -936,8 +957,6 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 			const btn = document.querySelector('.btn-edit-snippet[data-snippet-id="' + autoId + '"]');
 			if (btn) btn.click();
 		}
-
-
 	}
 
 	if (document.readyState === "loading") {

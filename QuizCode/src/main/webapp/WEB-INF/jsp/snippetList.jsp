@@ -36,14 +36,19 @@ Boolean includeDeleted = (Boolean) request.getAttribute("includeDeleted");
 if (includeDeleted == null)
 	includeDeleted = true;
 
-//★ゴミ箱モード判定（検索結果表示中はOFF扱いにする）
-boolean trashMode = (!searchMode && selectedGroup != null && selectedGroup.isDeleted());
+// ★全体表モード
+Boolean allMode = (Boolean) request.getAttribute("allMode");
+if (allMode == null)
+	allMode = false;
+List<model.SnippetTableRow> allRows = (List<model.SnippetTableRow>) request.getAttribute("allRows");
 
-//★左サイド表示用：groupId → 件数
+// ★ゴミ箱モード判定（検索結果表示中 / 全体表(allMode) は OFF 扱いにする）
+boolean trashMode = (!allMode && !searchMode && selectedGroup != null && selectedGroup.isDeleted());
+
+// ★左サイド表示用：groupId → 件数
 Map<Integer, Integer> snippetCountByGroup = (Map<Integer, Integer>) request.getAttribute("snippetCountByGroup");
-if (snippetCountByGroup == null) {
+if (snippetCountByGroup == null)
 	snippetCountByGroup = java.util.Collections.emptyMap();
-}
 %>
 
 <!DOCTYPE html>
@@ -53,19 +58,19 @@ if (snippetCountByGroup == null) {
 <title>コードスニペット一覧</title>
 
 <script defer
-	src="${pageContext.request.contextPath}/js/snippet-list.js"></script>
+	src="${pageContext.request.contextPath}/js/snippet-list.js?v=20260103_1"></script>
 
+<link rel="stylesheet"
+	href="${pageContext.request.contextPath}/css/snippet-list.css?v=20260103_1">
 <link rel="stylesheet"
 	href="${pageContext.request.contextPath}/css/layout-all.css">
 <link rel="stylesheet"
 	href="${pageContext.request.contextPath}/css/buttons.css">
-<link rel="stylesheet"
-	href="${pageContext.request.contextPath}/css/snippet-list.css">
 
 <style>
 .group .group-id {
 	display: inline-block;
-	min-width: 48px; /* 桁が揃う */
+	min-width: 48px;
 	font-size: 14px;
 	opacity: .75;
 }
@@ -88,23 +93,83 @@ if (snippetCountByGroup == null) {
 	outline: 2px solid currentColor;
 	outline-offset: 2px;
 }
-</style>
 
+/* ===== ヘッダー横：表示切替（通常 / 全体表） ===== */
+.header-title-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.header-left {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-width: 0;
+}
+
+.header-left h1 {
+	margin: 0;
+	white-space: nowrap;
+}
+
+/* toggle-bar と同じ雰囲気 */
+.view-switch {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.view-switch .toggle-label {
+	font-size: 12px;
+	opacity: .8;
+}
+/* 既存の .toggle-btn / .is-active が効く前提（膨らませない） */
+.view-switch .toggle-btn {
+	padding: 6px 10px;
+	border-radius: 10px;
+	font-weight: 700;
+}
+</style>
 </head>
 
-<body class="snippet-list-page"
+<body class="snippet-list-page view-card"
 	data-context-path="<%=request.getContextPath()%>"
 	data-include-deleted="<%=includeDeleted ? "1" : "0"%>"
 	data-selected-group-id="<%=HtmlEscapeUtil.escapeAndNormalize(selectedGroupId)%>"
-	data-selected-group-title="<%=selectedGroup == null ? "" : HtmlEscapeUtil.escapeAndNormalize(selectedGroup.getTitle())%>">
+	data-selected-group-title="<%=selectedGroup == null ? "" : HtmlEscapeUtil.escapeAndNormalize(selectedGroup.getTitle())%>"
+	data-all-mode="<%=allMode ? "1" : "0"%>">
 
 	<div class="page">
 
 		<header class="header">
-			<h1>コードスニペット一覧（管理）</h1>
+			<div class="header-title-row">
+				<div class="header-left">
+					<h1>コードスニペット一覧（管理）</h1>
 
-			<div class="header-actions">
-				<a class="link" href="#">入力画面</a> | <a class="link" href="#">ログアウト</a>
+					<%
+					String inc = includeDeleted ? "1" : "0";
+
+					// ★ヘッダー横トグル（includeDeleted を維持）
+					String urlTable = request.getContextPath() + "/snippetList?all=1&includeDeleted=" + inc;
+					String urlNormal = request.getContextPath() + "/snippetList?includeDeleted=" + inc;
+					%>
+
+					<div class="view-switch" aria-label="表示切替">
+						<span class="toggle-label">表示:</span> <a
+							class="toggle-btn <%=(!allMode ? "is-active" : "")%>"
+							href="<%=urlNormal%>">通常</a> <a
+							class="toggle-btn <%=(allMode ? "is-active" : "")%>"
+							href="<%=urlTable%>">全体表</a>
+					</div>
+				</div>
+
+				<div class="header-right">
+					<div class="header-actions">
+						<a class="link" href="#">入力画面</a> | <a class="link" href="#">ログアウト</a>
+					</div>
+				</div>
 			</div>
 		</header>
 
@@ -119,10 +184,18 @@ if (snippetCountByGroup == null) {
 				<button id="btnClear" class="btn btn--secondary btn--sm"
 					type="button">クリア</button>
 				<span id="searchHit" class="muted" style="margin-left: 8px;"></span>
+
+				<%
+				if (allMode) {
+				%>
+				<span class="muted" style="margin-left: 8px;">※全体表モード</span>
+				<%
+				}
+				%>
 			</div>
 
 			<div class="row">
-				並び: <select id="sortSelect">
+				並び: <select id="sortSelect" <%=allMode ? "disabled" : ""%>>
 					<option value="updatedDesc">更新日（新→古）</option>
 					<option value="updatedAsc">更新日（古→新）</option>
 					<option value="titleAsc">タイトル順</option>
@@ -157,12 +230,11 @@ if (snippetCountByGroup == null) {
 
 								int cnt = 0;
 								Integer v = snippetCountByGroup.get(g.getId());
-								if (v != null) {
+								if (v != null)
 							cnt = v;
-								}
 						%>
 						<a class="group <%=active%>"
-							href="<%=request.getContextPath()%>/snippetList?groupId=<%=g.getId()%>">
+							href="<%=request.getContextPath()%>/snippetList?groupId=<%=g.getId()%>&includeDeleted=<%=includeDeleted ? 1 : 0%>">
 							<span class="group-id">#<%=g.getId()%></span> <span
 							class="group-title"><%=HtmlEscapeUtil.escapeAndNormalize(g.getTitle())%></span>
 							<span class="badge"><%=cnt%></span>
@@ -194,12 +266,11 @@ if (snippetCountByGroup == null) {
 
 									int cnt = 0;
 									Integer v = snippetCountByGroup.get(g.getId());
-									if (v != null) {
+									if (v != null)
 								cnt = v;
-									}
 							%>
 							<a class="group <%=active%>"
-								href="<%=request.getContextPath()%>/snippetList?groupId=<%=g.getId()%>">
+								href="<%=request.getContextPath()%>/snippetList?groupId=<%=g.getId()%>&includeDeleted=<%=includeDeleted ? 1 : 0%>">
 								<span class="group-id">#<%=g.getId()%></span> <span
 								class="group-title"><%=HtmlEscapeUtil.escapeAndNormalize(g.getTitle())%></span>
 								<span class="badge"><%=cnt%></span>
@@ -215,7 +286,6 @@ if (snippetCountByGroup == null) {
 							}
 							%>
 						</div>
-
 					</div>
 
 				</div>
@@ -223,6 +293,7 @@ if (snippetCountByGroup == null) {
 
 			<section class="content">
 				<div class="content-header">
+
 					<!-- ===== 編集パネル（初期は非表示） ===== -->
 					<section id="inline-editor" class="inline-editor" hidden="hidden">
 						<div class="inline-editor__head">
@@ -235,20 +306,17 @@ if (snippetCountByGroup == null) {
 							</div>
 						</div>
 
-						<!-- 更新対象 -->
 						<input type="hidden" id="inline-snippet-id" value=""> <input
 							type="hidden" id="inline-group-id" value=""> <input
 							type="hidden" id="inline-group-title" value="">
 
 						<div class="inline-editor__grid">
-							<!-- 左：編集 -->
 							<div class="inline-editor__col">
 								<div class="muted" style="margin-bottom: 6px;">編集（左）</div>
 								<input type="text" id="inline-title" placeholder="タイトル">
 								<textarea id="inline-code" placeholder="コード"></textarea>
 							</div>
 
-							<!-- 右：元コード（readonly） -->
 							<div class="inline-editor__col">
 								<div class="muted" style="margin-bottom: 6px;">元のコード（右）</div>
 								<input type="text" id="inline-orig-title" readonly>
@@ -259,8 +327,13 @@ if (snippetCountByGroup == null) {
 
 					<div>
 						<strong>結果一覧</strong>
+
 						<%
-						if (searchMode) {
+						if (allMode) {
+						%>
+						<div class="muted" style="margin-top: 4px;">全体表（カテゴリ→グループ→スニペット）</div>
+						<%
+						} else if (searchMode) {
 						%>
 						<div class="muted" style="margin-top: 4px;">
 							検索ワード: <span class="badge"><%=HtmlEscapeUtil.escapeAndNormalize(q)%></span>
@@ -276,7 +349,9 @@ if (snippetCountByGroup == null) {
 
 					<div class="content-actions">
 						<%
-						if (trashMode) {
+						// allMode中はグループ操作ボタンを出さない（誤操作防止）
+						if (!allMode) {
+							if (trashMode) {
 						%>
 						<span class="mode-badge">🗑 ゴミ箱モード</span>
 						<div class="btn-group">
@@ -302,15 +377,19 @@ if (snippetCountByGroup == null) {
 						</div>
 						<%
 						}
+						}
 						%>
 					</div>
 				</div>
 
 				<div class="content-body">
 					<div class="section">
+
 						<div class="section-title">
 							<span> ▼ <%
-							if (selectedGroup != null) {
+							if (allMode) {
+							%> 全体表 <%
+							} else if (selectedGroup != null) {
 							%> <%=HtmlEscapeUtil.escapeAndNormalize(selectedGroup.getTitle())%>
 								(<%=(snippets == null ? 0 : snippets.size())%>) <%
  } else {
@@ -322,7 +401,7 @@ if (snippetCountByGroup == null) {
 							<button class="btn btn--primary btn--sm btn-add-snippet"
 								type="button" data-action="addSnippet"
 								data-group-id="<%=selectedGroupId%>"
-								<%=((searchMode || selectedGroup == null || trashMode) ? "disabled" : "")%>>
+								<%=((allMode || searchMode || selectedGroup == null || trashMode) ? "disabled" : "")%>>
 								コードを追加</button>
 						</div>
 
@@ -336,14 +415,20 @@ if (snippetCountByGroup == null) {
 							String urlOn;
 							String urlOff;
 
-							if (searchMode) {
-								// ★検索中は q を維持
+							if (allMode) {
+								urlOn = base + "?all=1&includeDeleted=1";
+								urlOff = base + "?all=1&includeDeleted=0";
+							} else if (searchMode) {
 								String eq = java.net.URLEncoder.encode(q, "UTF-8");
 								urlOn = base + "?q=" + eq + "&includeDeleted=1";
 								urlOff = base + "?q=" + eq + "&includeDeleted=0";
 							} else {
-								urlOff = base + (selectedGroupId.isEmpty() ? "" : ("?groupId=" + selectedGroupId + "&includeDeleted=0"));
-								urlOn = base + (selectedGroupId.isEmpty() ? ("?includeDeleted=1")
+								urlOff = base + (selectedGroupId.isEmpty()
+								? ("?includeDeleted=0")
+								: ("?groupId=" + selectedGroupId + "&includeDeleted=0"));
+
+								urlOn = base + (selectedGroupId.isEmpty()
+								? ("?includeDeleted=1")
 								: ("?groupId=" + selectedGroupId + "&includeDeleted=1"));
 							}
 							%>
@@ -364,12 +449,89 @@ if (snippetCountByGroup == null) {
 							</div>
 						</div>
 
+						<%
+						if (allMode) {
+						%>
+						<!-- =========================
+					     全体表（Excel風）表示
+					     ========================= -->
+						<div class="table-view">
+							<table class="snip-table">
+								<thead>
+									<tr>
+										<th style="width: 140px;">カテゴリ</th>
+										<th style="width: 80px;">GID</th>
+										<th style="width: 240px;">グループ</th>
+										<th style="width: 90px;">SID</th>
+										<th>スニペット</th>
+										<th style="width: 160px;">更新</th>
+										<th style="width: 90px;">状態</th>
+										<th style="width: 220px;">操作</th>
+									</tr>
+								</thead>
+
+								<tbody>
+									<%
+									if (allRows != null && !allRows.isEmpty()) {
+										for (model.SnippetTableRow r : allRows) {
+
+											boolean isEmptyGroup = (r.getSnippetId() == null);
+
+											boolean rowDeleted = r.isGroupDeleted() || (!isEmptyGroup && r.isSnippetDeleted());
+
+											String trCls = rowDeleted ? "is-deleted" : "";
+									%>
+									<tr class="<%=trCls%>">
+										<td><%=HtmlEscapeUtil.escapeAndNormalize(r.getCategoryTitle())%></td>
+										<td>#<%=r.getGroupId()%></td>
+										<td><%=HtmlEscapeUtil.escapeAndNormalize(r.getGroupTitle())%></td>
+
+										<%
+										if (isEmptyGroup) {
+										%>
+										<td class="muted">-</td>
+										<td class="muted">（0件）</td>
+										<td class="muted">-</td>
+										<td><%=r.isGroupDeleted() ? "グループ削除済" : "有効"%></td>
+										<td class="muted">-</td>
+										<%
+										} else {
+										%>
+										<td><%=r.getSnippetId()%></td>
+										<td class="cell-title"><%=HtmlEscapeUtil.escapeAndNormalize(r.getSnippetTitle())%></td>
+										<td><%=(r.getSnippetUpdatedAt() == null ? "-" : r.getSnippetUpdatedAt())%></td>
+										<td><%=r.isSnippetDeleted() ? "削除済" : "有効"%></td>
+										<td class="cell-actions"><a
+											class="btn btn--secondary btn--sm"
+											href="<%=request.getContextPath()%>/snippetList?groupId=<%=r.getGroupId()%>&auto=<%=r.getSnippetId()%>&includeDeleted=<%=includeDeleted ? 1 : 0%>">
+												グループへ </a></td>
+										<%
+										}
+										%>
+									</tr>
+									<%
+									}
+									} else {
+									%>
+									<tr>
+										<td colspan="8" class="muted">（全体表データがありません）</td>
+									</tr>
+									<%
+									}
+									%>
+								</tbody>
+							</table>
+						</div>
+
+						<%
+						} else {
+						%>
+						<!-- =========================
+					     通常表示（カード）
+					     ========================= -->
 						<div class="cards">
 							<%
 							if (searchMode) {
-								// ============================
-								// 検索モード：検索結果一覧
-								// ============================
 								if (searchResults == null || searchResults.isEmpty()) {
 							%>
 							<div class="card">
@@ -407,9 +569,6 @@ if (snippetCountByGroup == null) {
 							}
 							}
 							} else {
-							// ============================
-							// 通常モード：グループ内一覧（既存）
-							// ============================
 							if (selectedGroup == null) {
 							%>
 							<div class="card">
@@ -457,7 +616,6 @@ if (snippetCountByGroup == null) {
 
 									<%
 									if (trashMode) {
-										// ゴミ箱内：個別は「完全削除」だけ
 										if (s.isDeleted()) {
 									%>
 									<button class="btn btn--danger btn--sm btn-hard-delete-snippet"
@@ -469,7 +627,6 @@ if (snippetCountByGroup == null) {
 									<%
 									}
 									} else {
-									// 通常：従来どおり
 									if (s.isDeleted()) {
 									%>
 									<button class="btn btn--ghost btn--sm btn-restore-snippet"
@@ -492,7 +649,6 @@ if (snippetCountByGroup == null) {
 									hidden="hidden">
 									<div class="muted">読み込み中...</div>
 								</div>
-
 							</div>
 							<%
 							}
@@ -500,6 +656,9 @@ if (snippetCountByGroup == null) {
 							}
 							%>
 						</div>
+						<%
+						}
+						%>
 
 					</div>
 				</div>

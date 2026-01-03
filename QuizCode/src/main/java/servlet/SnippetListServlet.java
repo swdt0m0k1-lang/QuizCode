@@ -16,10 +16,14 @@ import jakarta.servlet.http.HttpServletResponse;
 import dao.CategoryDAO;
 import dao.CodeSnippetDAO;
 import dao.SnippetGroupDAO;
+// ★追加：全体表JOIN用DAO
+import dao.SnippetTableDAO;
 import model.Category;
 import model.CodeSnippet;
 import model.SnippetGroup;
 import model.SnippetSearchRow;
+// ★追加：全体表1行モデル
+import model.SnippetTableRow;
 
 @WebServlet("/snippetList")
 public class SnippetListServlet extends HttpServlet {
@@ -32,7 +36,32 @@ public class SnippetListServlet extends HttpServlet {
 		SnippetGroupDAO groupDAO = new SnippetGroupDAO();
 		CodeSnippetDAO snippetDAO = new CodeSnippetDAO();
 
+		// ★追加
+		SnippetTableDAO tableDAO = new SnippetTableDAO();
+
 		try {
+			// -----------------------------
+			// パラメータ
+			// -----------------------------
+			// ★全体表モード
+			boolean allMode = "1".equals(request.getParameter("all"));
+
+			String selectedGroupId = request.getParameter("groupId");
+			if (selectedGroupId == null)
+				selectedGroupId = "";
+
+			String includeDeletedParam = request.getParameter("includeDeleted");
+			boolean includeDeleted = (includeDeletedParam == null) ? true : "1".equals(includeDeletedParam);
+
+			// ★サーバー検索用
+			String q = request.getParameter("q");
+			if (q == null)
+				q = "";
+			q = q.trim();
+
+			// ★全体表(all=1)のときは検索モードにしない
+			boolean searchMode = (!allMode) && !q.isBlank() && selectedGroupId.isBlank();
+
 			// -----------------------------
 			// 左：カテゴリ → グループ（通常/削除済み）
 			// -----------------------------
@@ -47,24 +76,6 @@ public class SnippetListServlet extends HttpServlet {
 				groupsByCategory.put(c.getId(), groupDAO.findByCategoryId(c.getId()));
 				deletedGroupsByCategory.put(c.getId(), groupDAO.findDeletedByCategoryId(c.getId()));
 			}
-
-			// -----------------------------
-			// パラメータ
-			// -----------------------------
-			String selectedGroupId = request.getParameter("groupId");
-			if (selectedGroupId == null)
-				selectedGroupId = "";
-
-			String includeDeletedParam = request.getParameter("includeDeleted");
-			boolean includeDeleted = (includeDeletedParam == null) ? true : "1".equals(includeDeletedParam);
-
-			// ★サーバー検索用
-			String q = request.getParameter("q");
-			if (q == null)
-				q = "";
-			q = q.trim();
-
-			boolean searchMode = !q.isBlank() && selectedGroupId.isBlank(); // ★グループ未選択のときは「全体検索」にする
 
 			// -----------------------------
 			// ★左サイド用：グループ件数Mapを作成（通常＋削除済み）
@@ -86,20 +97,35 @@ public class SnippetListServlet extends HttpServlet {
 			}
 
 			Map<Integer, Integer> snippetCountByGroup = snippetDAO.countByGroupIds(allGroupIds, includeDeleted);
-
 			request.setAttribute("snippetCountByGroup", snippetCountByGroup);
 
 			// -----------------------------
-			// 右：選択グループ → スニペット（従来）
+			// 右：表示内容
+			//  - all=1 : 全体表（JOIN結果）
+			//  - qあり  : 全体検索
+			//  - group  : グループ内一覧
 			// -----------------------------
 			SnippetGroup selectedGroup = null;
 			List<CodeSnippet> snippets = null;
-
-			// ★検索結果（全体検索）
 			List<SnippetSearchRow> searchResults = null;
 
-			if (searchMode) {
+			// ★全体表（検索中はやらない想定：必要なら allMode && !q.isBlank() で拡張）
+			List<SnippetTableRow> allRows = null;
+
+			if (allMode && !searchMode) {
+				// グループ削除済みも表に出したいなら true
+				boolean includeDeletedGroups = true;
+
+				allRows = tableDAO.fetchAll(includeDeleted, includeDeletedGroups);
+
+				// 全体表のときは「選択グループ」を空扱いにする（JSPが安全）
+				selectedGroupId = "";
+				selectedGroup = null;
+				snippets = null;
+
+			} else if (searchMode) {
 				searchResults = snippetDAO.searchAll(q, includeDeleted);
+
 			} else {
 				if (!selectedGroupId.isBlank()) {
 					int groupId = Integer.parseInt(selectedGroupId);
@@ -127,6 +153,10 @@ public class SnippetListServlet extends HttpServlet {
 			request.setAttribute("searchMode", searchMode);
 			request.setAttribute("q", q);
 			request.setAttribute("searchResults", searchResults);
+
+			// ★全体表系
+			request.setAttribute("allMode", allMode);
+			request.setAttribute("allRows", allRows);
 
 			request.getRequestDispatcher("/WEB-INF/jsp/snippetList.jsp")
 					.forward(request, response);

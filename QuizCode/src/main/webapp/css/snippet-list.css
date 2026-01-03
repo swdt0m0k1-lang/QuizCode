@@ -210,6 +210,7 @@ body.snippet-list-page {
 	opacity: .75;
 }
 
+/* ★カードは常に表示（切替廃止） */
 .snippet-list-page .cards {
 	margin-top: 10px;
 	display: grid;
@@ -385,7 +386,6 @@ body.snippet-list-page {
 
 /* ==================================================
    9) スニペット表示（展開エリア）
-   ※ 重複していた定義を統合
 ================================================== */
 .snippet-list-page .snippet-preview {
 	margin-top: 10px;
@@ -405,7 +405,6 @@ body.snippet-list-page {
 	font-size: 12px;
 	line-height: 1.4;
 }
-
 
 /* ==================================================
    10) 一覧内インライン編集
@@ -483,4 +482,63 @@ body.snippet-list-page {
 	.snippet-list-page .inline-editor__grid {
 		grid-template-columns: 1fr;
 	}
+}
+
+/* ==================================================
+   12) 表（Excel風）ビュー
+   - allMode のときだけ JSP が .table-view を出すので、
+     CSSは「見た目」だけ。表示/非表示の切替はしない。
+================================================== */
+.snippet-list-page .snip-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 13px;
+}
+
+.snippet-list-page .snip-table th,
+.snippet-list-page .snip-table td {
+	border: 1px solid #e6e6e6;
+	padding: 8px 10px;
+	vertical-align: middle;
+}
+
+.snippet-list-page .snip-table thead th {
+	position: sticky;
+	top: 0;
+	background: #fafafa;
+	z-index: 1;
+	text-align: left;
+	font-weight: 700;
+}
+
+.snippet-list-page .snip-table tbody tr:hover {
+	background: #f7f7f7;
+}
+
+.snippet-list-page .snip-table .cell-title {
+	max-width: 520px;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.snippet-list-page .snip-table .cell-actions {
+	white-space: nowrap;
+}
+
+.snippet-list-page .snip-table tr.is-deleted {
+	background: #f3f3f3;
+	opacity: .75;
+}
+
+/* プレビュー行（表の下段） */
+.snippet-list-page .snip-table .preview-row td {
+	padding: 0;
+	background: #fff;
+}
+
+.snippet-list-page .snip-table .preview-row .snippet-preview {
+	border: none;
+	border-top: 1px solid #e6e6e6;
+	border-radius: 0;
 }
