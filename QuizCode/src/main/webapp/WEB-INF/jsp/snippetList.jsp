@@ -70,6 +70,15 @@ boolean trashMode = (!searchMode && selectedGroup != null && selectedGroup.isDel
 	flex: 1;
 	min-width: 0;
 }
+
+.badge {
+	display: inline-block;
+	padding: 2px 8px;
+	border: 1px solid rgba(0, 0, 0, .15);
+	border-radius: 999px;
+	font-size: 12px;
+	opacity: .9;
+}
 </style>
 
 </head>
@@ -230,8 +239,20 @@ boolean trashMode = (!searchMode && selectedGroup != null && selectedGroup.isDel
 					</section>
 
 					<div>
-						<strong>結果一覧</strong><br> <span class="muted"> <%=searchMode ? ("検索結果: " + (searchResults == null ? 0 : searchResults.size()) + " 件") : "左からグループを選択"%>
-						</span>
+						<strong>結果一覧</strong>
+						<%
+						if (searchMode) {
+						%>
+						<div class="muted" style="margin-top: 4px;">
+							検索ワード: <span class="badge"><%=HtmlEscapeUtil.escapeAndNormalize(q)%></span>
+						</div>
+						<%
+						} else {
+						%>
+						<br> <span class="muted">左からグループを選択</span>
+						<%
+						}
+						%>
 					</div>
 
 

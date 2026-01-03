@@ -97,86 +97,64 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 		const searchBox = document.getElementById("searchBox");
 		const btnSearch = document.getElementById("btnSearch");
 		const btnClear = document.getElementById("btnClear");
-		const cardsRoot = document.querySelector(".cards");
+		const hitEl = document.getElementById("searchHit");
 		const ctx = getCtxPath();
 
-		if (!searchBox || !cardsRoot) return;
+		if (!searchBox) return;
 		if (searchBox.dataset.bind === "1") return;
 		searchBox.dataset.bind = "1";
 
-		function normalize(str) {
-			return (str || "").toString().toLowerCase().trim();
-		}
+		// 現在のURLパラメータを読む
+		const cur = new URLSearchParams(location.search);
+		const curQ = (cur.get("q") || "").trim();
+		const includeDeleted = (document.body.dataset.includeDeleted === "1") ? "1" : "0";
 
-		// ★data-title / data-updated / data-deleted を見る（JSP側で付いてる前提）
-		function getCardText(card) {
-			const id = card.dataset.snippetId || "";
-			const title = card.dataset.title || "";
-			const updated = card.dataset.updated || "";
-			const deleted = card.dataset.deleted === "1" ? "deleted" : "active";
-			return normalize([id, title, updated, deleted].join(" "));
-		}
-
-		function applyFilter() {
-			const q = normalize(searchBox.value);
-			let hit = 0;
-
-			// ★毎回DOMから取り直す（追加カードにも効く）
-			qsa(".card", cardsRoot).forEach((card) => {
-				// data-snippet-id無し＝「左から選択してください」などの案内カード → 常に表示
-				if (!card.dataset.snippetId) {
-					card.hidden = false;
-					return;
-				}
-
-				const ok = (q === "") || getCardText(card).includes(q);
-				card.hidden = !ok;
-				if (ok) hit++;
-			});
-
-			const footer = document.querySelector(".footer");
-			if (footer) footer.textContent = `表示件数: ${hit} / 最終更新: -`;
-		}
-
-		// ★サーバー検索（全体検索）へ遷移
-		function goServerSearch() {
-			const q = (searchBox.value || "").trim();
-			const includeDeleted = (document.body.dataset.includeDeleted === "1") ? "1" : "0";
-
+		// ★サーバー検索へ遷移（全体検索：groupIdは付けない）
+		function goServerSearch(q) {
 			const params = new URLSearchParams();
-			if (q) params.set("q", q);
+			if ((q || "").trim() !== "") params.set("q", (q || "").trim());
 			params.set("includeDeleted", includeDeleted);
 
-			// ★全体検索: groupId は付けない
 			location.href = ctx + "/snippetList?" + params.toString();
 		}
 
-		// 入力中はクライアント絞り込み
-		searchBox.addEventListener("input", applyFilter);
+		// ★サーバー検索を解除（qを外して再読込）
+		function clearServerSearch() {
+			const params = new URLSearchParams();
 
-		// Enterでサーバー検索
+			// クリア後は「全体検索解除」＝ groupId無しに戻す（必要なら groupId維持に変更OK）
+			params.set("includeDeleted", includeDeleted);
+
+			location.href = ctx + "/snippetList?" + params.toString();
+		}
+
+		// 表示件数（表示中の.card数）を出すだけ（見た目の安心用）
+		function updateHit() {
+			const cardsRoot = document.querySelector(".cards");
+			if (!cardsRoot) return;
+
+			const cards = Array.from(cardsRoot.querySelectorAll(".card[data-snippet-id]"));
+			const n = cards.length;
+
+			if (hitEl) {
+				hitEl.textContent = curQ ? `検索結果: ${n} 件` : `表示: ${n} 件`;
+			}
+		}
+
+		// Enter / 検索ボタン = サーバー検索
 		searchBox.addEventListener("keydown", (e) => {
 			if (e.key === "Enter") {
 				e.preventDefault();
-				goServerSearch();
+				goServerSearch(searchBox.value);
 			}
 		});
+		btnSearch?.addEventListener("click", () => goServerSearch(searchBox.value));
 
-		// 検索ボタンでもサーバー検索
-		btnSearch?.addEventListener("click", (e) => {
-			e.preventDefault();
-			goServerSearch();
-		});
+		// クリア = サーバー検索解除（確実に戻る）
+		btnClear?.addEventListener("click", () => clearServerSearch());
 
-		// クリアはクライアント絞り込み状態をリセット
-		btnClear?.addEventListener("click", (e) => {
-			e.preventDefault();
-			searchBox.value = "";
-			applyFilter();
-			searchBox.focus();
-		});
-
-		applyFilter();
+		// 初期表示の件数
+		updateHit();
 	}
 
 
