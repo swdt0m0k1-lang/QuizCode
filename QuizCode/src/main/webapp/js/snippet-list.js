@@ -11,6 +11,8 @@
  *  - title/code が空でも "" で登録
  *  - キャンセルは取り消し（＝何も作ってないので閉じるだけ）
  */
+const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
+
 
 (function() {
 	// 二重読み込み対策（超重要）
@@ -87,17 +89,26 @@
 	let __editingIsNew = false;
 
 	// --------------------------------------------
-	// 検索（DOMを毎回参照して “追加カード” にも効かせる）
+	// 検索
+	// - input: クライアント絞り込み（今表示中の .cards 内だけ）
+	// - Enter / 検索ボタン: サーバー検索へ遷移（全体検索）
 	// --------------------------------------------
 	function initSearchFeature() {
 		const searchBox = document.getElementById("searchBox");
+		const btnSearch = document.getElementById("btnSearch");
+		const btnClear = document.getElementById("btnClear");
 		const cardsRoot = document.querySelector(".cards");
+		const ctx = getCtxPath();
+
 		if (!searchBox || !cardsRoot) return;
+		if (searchBox.dataset.bind === "1") return;
+		searchBox.dataset.bind = "1";
 
 		function normalize(str) {
 			return (str || "").toString().toLowerCase().trim();
 		}
 
+		// ★data-title / data-updated / data-deleted を見る（JSP側で付いてる前提）
 		function getCardText(card) {
 			const id = card.dataset.snippetId || "";
 			const title = card.dataset.title || "";
@@ -107,11 +118,17 @@
 		}
 
 		function applyFilter() {
-			const q = normalize(searchBox.value);   // ★qはここで宣言
+			const q = normalize(searchBox.value);
 			let hit = 0;
 
+			// ★毎回DOMから取り直す（追加カードにも効く）
 			qsa(".card", cardsRoot).forEach((card) => {
-				if (!card.dataset.snippetId) { card.hidden = false; return; }
+				// data-snippet-id無し＝「左から選択してください」などの案内カード → 常に表示
+				if (!card.dataset.snippetId) {
+					card.hidden = false;
+					return;
+				}
+
 				const ok = (q === "") || getCardText(card).includes(q);
 				card.hidden = !ok;
 				if (ok) hit++;
@@ -121,12 +138,47 @@
 			if (footer) footer.textContent = `表示件数: ${hit} / 最終更新: -`;
 		}
 
-		if (searchBox.dataset.bind === "1") return;
-		searchBox.dataset.bind = "1";
+		// ★サーバー検索（全体検索）へ遷移
+		function goServerSearch() {
+			const q = (searchBox.value || "").trim();
+			const includeDeleted = (document.body.dataset.includeDeleted === "1") ? "1" : "0";
 
+			const params = new URLSearchParams();
+			if (q) params.set("q", q);
+			params.set("includeDeleted", includeDeleted);
+
+			// ★全体検索: groupId は付けない
+			location.href = ctx + "/snippetList?" + params.toString();
+		}
+
+		// 入力中はクライアント絞り込み
 		searchBox.addEventListener("input", applyFilter);
+
+		// Enterでサーバー検索
+		searchBox.addEventListener("keydown", (e) => {
+			if (e.key === "Enter") {
+				e.preventDefault();
+				goServerSearch();
+			}
+		});
+
+		// 検索ボタンでもサーバー検索
+		btnSearch?.addEventListener("click", (e) => {
+			e.preventDefault();
+			goServerSearch();
+		});
+
+		// クリアはクライアント絞り込み状態をリセット
+		btnClear?.addEventListener("click", (e) => {
+			e.preventDefault();
+			searchBox.value = "";
+			applyFilter();
+			searchBox.focus();
+		});
+
 		applyFilter();
 	}
+
 
 	// ★他の処理からも使えるようにexport的に保持（任意）
 	function refreshSearch() {
@@ -293,6 +345,24 @@
 		const ctx = getCtxPath();
 		const snippetId = editBtn?.dataset?.snippetId;
 		if (!snippetId) return;
+
+		// ★検索結果（全体検索）からの編集：groupIdが必要
+		//  - カード側に data-group-id が入っている想定（JSP側）
+		const card = editBtn.closest(".card");
+		const cardGroupId = (card?.dataset?.groupId || editBtn.dataset.groupId || "").trim();
+
+		const selectedGroupId = (document.body.dataset.selectedGroupId || "").trim();
+
+		// ★いまグループ未選択なのに groupId が取れる → グループへ移動してから自動で開く
+		if (!selectedGroupId && cardGroupId) {
+			sessionStorage.setItem("snippetList.autoEditSnippetId", String(snippetId));
+			const includeDeleted = (document.body.dataset.includeDeleted === "1") ? "1" : "0";
+
+			location.href =
+				ctx + "/snippetList?groupId=" + encodeURIComponent(cardGroupId) +
+				"&includeDeleted=" + encodeURIComponent(includeDeleted);
+			return;
+		}
 
 		const els = openEditor();
 		if (!els || !els.hidId || !els.t || !els.c || !els.ot || !els.oc) return;
@@ -842,6 +912,15 @@
 
 		// ★検索
 		initSearchFeature();
+
+		// ★検索結果 → グループへ移動後に、自動で編集を開く
+		const autoId = sessionStorage.getItem("snippetList.autoEditSnippetId");
+		if (autoId) {
+			sessionStorage.removeItem("snippetList.autoEditSnippetId");
+			const btn = document.querySelector('.btn-edit-snippet[data-snippet-id="' + autoId + '"]');
+			if (btn) btn.click();
+		}
+
 
 	}
 

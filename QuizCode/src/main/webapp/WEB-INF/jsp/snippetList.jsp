@@ -7,6 +7,16 @@
 <%@ page import="model.CodeSnippet"%>
 
 <%
+Boolean searchMode = (Boolean) request.getAttribute("searchMode");
+if (searchMode == null)
+	searchMode = false;
+
+String q = (String) request.getAttribute("q");
+if (q == null)
+	q = "";
+
+List<model.SnippetSearchRow> searchResults = (List<model.SnippetSearchRow>) request.getAttribute("searchResults");
+
 List<Category> categories = (List<Category>) request.getAttribute("categories");
 Map<Integer, List<SnippetGroup>> groupsByCategory = (Map<Integer, List<SnippetGroup>>) request
 		.getAttribute("groupsByCategory");
@@ -26,8 +36,9 @@ Boolean includeDeleted = (Boolean) request.getAttribute("includeDeleted");
 if (includeDeleted == null)
 	includeDeleted = true;
 
-// ★ゴミ箱モード判定（グループ自体が deleted=true のとき）
-boolean trashMode = (selectedGroup != null && selectedGroup.isDeleted());
+//★ゴミ箱モード判定（検索結果表示中はOFF扱いにする）
+boolean trashMode = (!searchMode && selectedGroup != null && selectedGroup.isDeleted());
+
 %>
 
 <!DOCTYPE html>
@@ -81,8 +92,10 @@ boolean trashMode = (selectedGroup != null && selectedGroup.isDeleted());
 
 		<section class="toolbar">
 			<div class="row">
-				🔍 <input id="searchBox" type="text"
-					placeholder="title / code / group などで検索">
+				<input id="searchBox" type="text"
+					placeholder="title / code / group などで検索"
+					value="<%=HtmlEscapeUtil.escapeAndNormalize(q)%>">
+
 				<button id="btnSearch" class="btn btn--secondary btn--sm"
 					type="button">検索</button>
 				<button id="btnClear" class="btn btn--secondary btn--sm"
@@ -217,8 +230,10 @@ boolean trashMode = (selectedGroup != null && selectedGroup.isDeleted());
 					</section>
 
 					<div>
-						<strong>結果一覧</strong><br> <span class="muted">左からグループを選択</span>
+						<strong>結果一覧</strong><br> <span class="muted"> <%=searchMode ? ("検索結果: " + (searchResults == null ? 0 : searchResults.size()) + " 件") : "左からグループを選択"%>
+						</span>
 					</div>
+
 
 					<div class="content-actions">
 						<%
@@ -268,7 +283,7 @@ boolean trashMode = (selectedGroup != null && selectedGroup.isDeleted());
 							<button class="btn btn--primary btn--sm btn-add-snippet"
 								type="button" data-action="addSnippet"
 								data-group-id="<%=selectedGroupId%>"
-								<%=((selectedGroup == null || trashMode) ? "disabled" : "")%>>
+								<%=((searchMode || selectedGroup == null || trashMode) ? "disabled" : "")%>>
 								コードを追加</button>
 
 						</div>
@@ -277,14 +292,24 @@ boolean trashMode = (selectedGroup != null && selectedGroup.isDeleted());
 							<%
 							String base = request.getContextPath() + "/snippetList";
 
-							String urlOff = base + (selectedGroupId.isEmpty() ? "" : ("?groupId=" + selectedGroupId + "&includeDeleted=0"));
-
-							String urlOn = base
-									+ (selectedGroupId.isEmpty() ? ("?includeDeleted=1") : ("?groupId=" + selectedGroupId + "&includeDeleted=1"));
-
 							String offActive = includeDeleted ? "" : "is-active";
 							String onActive = includeDeleted ? "is-active" : "";
+
+							String urlOn;
+							String urlOff;
+
+							if (searchMode) {
+								// ★検索中は q を維持
+								String eq = java.net.URLEncoder.encode(q, "UTF-8");
+								urlOn = base + "?q=" + eq + "&includeDeleted=1";
+								urlOff = base + "?q=" + eq + "&includeDeleted=0";
+							} else {
+								urlOff = base + (selectedGroupId.isEmpty() ? "" : ("?groupId=" + selectedGroupId + "&includeDeleted=0"));
+								urlOn = base + (selectedGroupId.isEmpty() ? ("?includeDeleted=1")
+								: ("?groupId=" + selectedGroupId + "&includeDeleted=1"));
+							}
 							%>
+
 
 							<div class="toggle-bar">
 								<span class="toggle-label">表示:</span> <a
@@ -304,6 +329,69 @@ boolean trashMode = (selectedGroup != null && selectedGroup.isDeleted());
 
 						<div class="cards">
 							<%
+							if (searchMode) {
+								// ==========================
+								// ★サーバー検索結果表示
+								// ==========================
+								if (searchResults == null || searchResults.isEmpty()) {
+							%>
+							<div class="card">
+								<div class="card-title">検索結果はありません</div>
+								<div class="card-meta">
+									<span>q: <%=HtmlEscapeUtil.escapeAndNormalize(q)%></span>
+								</div>
+							</div>
+							<%
+							} else {
+							for (model.SnippetSearchRow r : searchResults) {
+								// r は "snippetId / groupId / groupTitle / title / updatedAt / deleted" を持っている想定
+								String cardCls = "card" + (r.isDeleted() ? " is-deleted" : "");
+							%>
+							<div class="<%=cardCls%>" data-snippet-id="<%=r.getSnippetId()%>"
+								data-group-id="<%=r.getGroupId()%>"
+								data-title="<%=HtmlEscapeUtil.escapeAndNormalize(r.getTitle())%>"
+								data-updated="<%=(r.getUpdatedAt() == null ? "" : r.getUpdatedAt())%>"
+								data-deleted="<%=r.isDeleted() ? "1" : "0"%>">
+
+								<div class="card-title">
+									<%=HtmlEscapeUtil.escapeAndNormalize(r.getTitle())%>
+									<span class="muted" style="margin-left: 8px;"> (#<%=r.getGroupId()%>
+										<%=HtmlEscapeUtil.escapeAndNormalize(r.getGroupTitle())%>)
+									</span>
+								</div>
+
+								<div class="card-meta">
+									<span>ID:<%=r.getSnippetId()%></span> <span>更新: <span
+										class="snippet-updated-at"
+										data-snippet-id="<%=r.getSnippetId()%>"> <%=(r.getUpdatedAt() == null ? "-" : r.getUpdatedAt())%>
+									</span>
+									</span> <span>状態:<%=r.isDeleted() ? "削除済" : "有効"%></span>
+								</div>
+
+								<div class="card-actions snippet-actions">
+									<button class="btn btn--secondary btn--sm btn-show-snippet"
+										type="button" data-snippet-id="<%=r.getSnippetId()%>">表示</button>
+
+									<button class="btn btn--secondary btn--sm btn-edit-snippet"
+										type="button" data-snippet-id="<%=r.getSnippetId()%>"
+										data-group-id="<%=r.getGroupId()%>">編集</button>
+
+									<%-- 検索結果では基本「削除/復元」はややこしいので、まずは編集と表示だけ推奨 --%>
+								</div>
+
+								<div class="snippet-preview"
+									data-snippet-id="<%=r.getSnippetId()%>" hidden="hidden">
+									<div class="muted">読み込み中...</div>
+								</div>
+
+							</div>
+							<%
+							}
+							}
+							} else {
+							// ==========================
+							// ★従来：グループ内表示
+							// ==========================
 							if (selectedGroup == null) {
 							%>
 							<div class="card">
@@ -351,7 +439,6 @@ boolean trashMode = (selectedGroup != null && selectedGroup.isDeleted());
 
 									<%
 									if (trashMode) {
-										// ゴミ箱内：個別は「完全削除」だけ
 										if (s.isDeleted()) {
 									%>
 									<button class="btn btn--danger btn--sm btn-hard-delete-snippet"
@@ -363,12 +450,10 @@ boolean trashMode = (selectedGroup != null && selectedGroup.isDeleted());
 									<%
 									}
 									} else {
-									// 通常：従来どおり
 									if (s.isDeleted()) {
 									%>
 									<button class="btn btn--ghost btn--sm btn-restore-snippet"
 										type="button" data-snippet-id="<%=s.getId()%>">復元</button>
-
 									<button class="btn btn--danger btn--sm btn-hard-delete-snippet"
 										type="button" data-snippet-id="<%=s.getId()%>">完全削除</button>
 									<%
@@ -382,7 +467,6 @@ boolean trashMode = (selectedGroup != null && selectedGroup.isDeleted());
 									%>
 								</div>
 
-								<!-- ✅ 表示用の展開エリア：ボタン列の“下”に置く -->
 								<div class="snippet-preview" data-snippet-id="<%=s.getId()%>"
 									hidden="hidden">
 									<div class="muted">読み込み中...</div>
@@ -392,8 +476,10 @@ boolean trashMode = (selectedGroup != null && selectedGroup.isDeleted());
 							<%
 							}
 							}
+							}
 							%>
 						</div>
+
 
 					</div>
 				</div>

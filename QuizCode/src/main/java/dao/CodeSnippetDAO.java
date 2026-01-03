@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import model.CodeSnippet;
+import model.SnippetSearchRow;
 import util.DbUtil;
 
 public class CodeSnippetDAO {
@@ -90,7 +91,6 @@ public class CodeSnippetDAO {
 		}
 		return null;
 	}
-	// ファイル名: dao/CodeSnippetDAO.java
 
 	public int countNotDeletedByGroupId(int groupId) throws SQLException {
 		String sql = """
@@ -145,6 +145,74 @@ public class CodeSnippetDAO {
 				return null;
 			}
 		}
+	}
+
+	public List<SnippetSearchRow> searchAll(String q, boolean includeDeleted) throws SQLException {
+		List<SnippetSearchRow> list = new ArrayList<>();
+
+		String like = "%" + escapeLike(q) + "%";
+
+		String sql = """
+				SELECT
+				  s.ID         AS SNIPPET_ID,
+				  s.GROUP_ID   AS GROUP_ID,
+				  g.TITLE      AS GROUP_TITLE,
+				  c.ID         AS CATEGORY_ID,
+				  c.TITLE      AS CATEGORY_TITLE,
+				  s.TITLE      AS SNIPPET_TITLE,
+				  s.DELETED    AS SNIPPET_DELETED,
+				  s.UPDATED_AT AS UPDATED_AT
+				FROM CODE_SNIPPETS s
+				JOIN SNIPPET_GROUPS g ON g.ID = s.GROUP_ID
+				JOIN CATEGORIES c     ON c.ID = g.CATEGORY_ID
+				WHERE c.DELETED = FALSE
+				  -- グループ自体が削除済でも、検索対象に含めたいならここは外す（今回は含める）
+				  -- AND g.DELETED = FALSE
+				  AND (
+				    LOWER(COALESCE(s.TITLE,'')) LIKE LOWER(?) ESCAPE '\\'
+				    OR LOWER(COALESCE(s.CODE,'')) LIKE LOWER(?) ESCAPE '\\'
+				    OR LOWER(COALESCE(g.TITLE,'')) LIKE LOWER(?) ESCAPE '\\'
+				    OR LOWER(COALESCE(c.TITLE,'')) LIKE LOWER(?) ESCAPE '\\'
+				  )
+				""" + (includeDeleted ? "" : " AND s.DELETED = FALSE ") + """
+				ORDER BY s.UPDATED_AT DESC, s.ID DESC
+				LIMIT 200
+				""";
+
+		try (Connection con = DbUtil.getConnection();
+				PreparedStatement ps = con.prepareStatement(sql)) {
+
+			ps.setString(1, like);
+			ps.setString(2, like);
+			ps.setString(3, like);
+			ps.setString(4, like);
+
+			try (ResultSet rs = ps.executeQuery()) {
+				while (rs.next()) {
+					SnippetSearchRow r = new SnippetSearchRow();
+					r.setSnippetId(rs.getInt("SNIPPET_ID"));
+					r.setGroupId(rs.getInt("GROUP_ID"));
+					r.setGroupTitle(rs.getString("GROUP_TITLE"));
+					r.setCategoryId(rs.getInt("CATEGORY_ID"));
+					r.setCategoryTitle(rs.getString("CATEGORY_TITLE"));
+					r.setTitle(rs.getString("SNIPPET_TITLE"));
+					r.setDeleted(rs.getBoolean("SNIPPET_DELETED"));
+					r.setUpdatedAt(rs.getString("UPDATED_AT"));
+					list.add(r);
+				}
+			}
+		}
+
+		return list;
+	}
+
+	// LIKE用の最低限エスケープ（% と _ と \）
+	private String escapeLike(String s) {
+		if (s == null)
+			return "";
+		return s.replace("\\", "\\\\")
+				.replace("%", "\\%")
+				.replace("_", "\\_");
 	}
 
 	/* =========================
