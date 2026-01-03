@@ -548,7 +548,9 @@ if (snippetCountByGroup == null)
 								+ "&includeDeleted=" + (includeDeleted ? "1" : "0")
 								+ "&auto=" + r.getSnippetId();
 							%>
-							<div class="card <%=(r.isDeleted() ? "is-deleted" : "")%>">
+							<div class="card <%=(r.isDeleted() ? "is-deleted" : "")%>"
+								data-snippet-id="<%=r.getSnippetId()%>">
+
 								<div class="card-title"><%=HtmlEscapeUtil.escapeAndNormalize(r.getTitle())%></div>
 
 								<div class="card-meta">

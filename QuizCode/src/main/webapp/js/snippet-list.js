@@ -1,6 +1,7 @@
 /**
  * /js/snippet-list.js
- * 一覧ページ専用（整理版）
+ * 一覧ページ専用（カード固定 / 全体表はサーバ表示）
+ *
  * - initは1回だけ
  * - clickはデリゲーション（documentに1本）
  * - save/cancelはinitで1回だけバインド
@@ -10,6 +11,10 @@
  *  - 6件上限（クライアント/サーバ両方）
  *  - title/code が空でも "" で登録
  *  - キャンセルは取り消し（＝何も作ってないので閉じるだけ）
+ *
+ * ★重要:
+ *  - 全体表(allMode=1)は JSP(サーバ)で表示するだけ
+ *    → JSで表を開閉したり、カード表示を切り替えたりしない
  */
 const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 
@@ -28,6 +33,10 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 		let p = document.body?.dataset?.contextPath || "";
 		if (p === "/") p = "";
 		return p;
+	}
+
+	function isAllMode() {
+		return (document.body?.dataset?.allMode || "0") === "1";
 	}
 
 	function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
@@ -87,12 +96,9 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 	// ★編集状態（新規/既存の判定）
 	let __editingIsNew = false;
 
-
-
 	// --------------------------------------------
-	// 検索
-	// - input: クライアント絞り込み（今表示中の .cards 内だけ）
-	// - Enter / 検索ボタン: サーバー検索へ遷移（全体検索）
+	// 検索（サーバ検索へ遷移 / 解除）
+	// - allModeでも動かす（遷移だけなら安全）
 	// --------------------------------------------
 	function initSearchFeature() {
 		const searchBox = document.getElementById("searchBox");
@@ -105,44 +111,52 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 		if (searchBox.dataset.bind === "1") return;
 		searchBox.dataset.bind = "1";
 
-		// 現在のURLパラメータを読む
 		const cur = new URLSearchParams(location.search);
 		const curQ = (cur.get("q") || "").trim();
 		const includeDeleted = (document.body.dataset.includeDeleted === "1") ? "1" : "0";
+		const all = isAllMode() ? "1" : "0";
 
-		// ★サーバー検索へ遷移（全体検索：groupIdは付けない）
 		function goServerSearch(q) {
 			const params = new URLSearchParams();
 			if ((q || "").trim() !== "") params.set("q", (q || "").trim());
 			params.set("includeDeleted", includeDeleted);
-
+			if (all === "1") params.set("all", "1"); // ★全体表モード維持
 			location.href = ctx + "/snippetList?" + params.toString();
 		}
 
-		// ★サーバー検索を解除（qを外して再読込）
 		function clearServerSearch() {
 			const params = new URLSearchParams();
-
-			// クリア後は「全体検索解除」＝ groupId無しに戻す（必要なら groupId維持に変更OK）
 			params.set("includeDeleted", includeDeleted);
-
+			if (all === "1") params.set("all", "1"); // ★全体表モード維持
 			location.href = ctx + "/snippetList?" + params.toString();
 		}
 
-		// 表示件数（表示中の.card数）を出すだけ（見た目の安心用）
 		function updateHit() {
+			// allModeは cards が無いので件数表示は控えめに
+			if (isAllMode()) {
+				if (hitEl) hitEl.textContent = curQ ? "検索中" : "";
+				return;
+			}
+
 			const cardsRoot = document.querySelector(".cards");
 			if (!cardsRoot) return;
 
-			const cards = Array.from(cardsRoot.querySelectorAll(".card[data-snippet-id]"));
-			const n = cards.length;
+			// ★「実スニペットカード」を数える
+			// - 通常モード: .card[data-snippet-id]
+			// - 検索モード: data-snippet-id が無いので「このグループへ」ボタンで数える
+			let n = cardsRoot.querySelectorAll('.card[data-snippet-id]').length;
+
+			if (curQ) {
+				// 検索結果は「このグループへ」ボタンが1カード1つある想定
+				n = cardsRoot.querySelectorAll('.card .card-actions a.btn').length;
+			}
 
 			if (hitEl) {
 				hitEl.textContent = curQ ? `検索結果: ${n} 件` : `表示: ${n} 件`;
 			}
 		}
 
-		// Enter / 検索ボタン = サーバー検索
+
 		searchBox.addEventListener("keydown", (e) => {
 			if (e.key === "Enter") {
 				e.preventDefault();
@@ -150,14 +164,10 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 			}
 		});
 		btnSearch?.addEventListener("click", () => goServerSearch(searchBox.value));
-
-		// クリア = サーバー検索解除（確実に戻る）
 		btnClear?.addEventListener("click", () => clearServerSearch());
 
-		// 初期表示の件数
 		updateHit();
 	}
-
 
 	function getQueryParam(name) {
 		const u = new URL(location.href);
@@ -171,49 +181,43 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 	}
 
 	async function autoFocusSnippetFromQuery() {
+		// allModeはカードが無いので何もしない
+		if (isAllMode()) return;
+
 		const autoId = getQueryParam("auto");
 		if (!autoId) return;
 
 		const card = document.querySelector(`.cards .card[data-snippet-id="${CSS.escape(autoId)}"]`);
 		if (!card) {
-			// グループは開けたが、includeDeletedなど条件で表示されてない可能性
 			removeQueryParam("auto");
 			return;
 		}
 
-		// スクロール＆強調
 		card.scrollIntoView({ behavior: "smooth", block: "center" });
 		card.classList.add("is-auto-focus");
 		setTimeout(() => card.classList.remove("is-auto-focus"), 1500);
 
-		// できれば「表示」も開く（コード確認まで一気に行ける）
 		const showBtn = card.querySelector(`.btn-show-snippet[data-snippet-id="${CSS.escape(autoId)}"]`);
 		if (showBtn) {
-			try { await handleToggleSnippetShow(showBtn); } catch (e) { /* ignore */ }
+			try { await handleToggleSnippetShow(showBtn); } catch { }
 		}
 
-		// autoは1回使ったら消す（更新/コピーで再発動しない）
 		removeQueryParam("auto");
 	}
 
-
-	// ★他の処理からも使えるようにexport的に保持（任意）
 	function refreshSearch() {
 		const searchBox = document.getElementById("searchBox");
 		if (!searchBox) return;
-		// inputイベントを起こして再計算
 		searchBox.dispatchEvent(new Event("input"));
 	}
 
-
 	// --------------------------------------------
-	// カードUI更新
+	// カードUI更新（通常モードのみ）
 	// --------------------------------------------
 	function findCardBySnippetId(id) {
 		return qs('.btn-edit-snippet[data-snippet-id="' + id + '"]')?.closest(".card");
 	}
 
-	// ★表示上だけ (無題) にする。DBには "" を送ってOK
 	function displayTitle(title) {
 		return (title === "" ? "(無題)" : title);
 	}
@@ -222,11 +226,9 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 		const card = findCardBySnippetId(id);
 		if (!card) return;
 
-		// ★検索用datasetも更新（超重要）
 		card.dataset.snippetId = String(id);
 		card.dataset.title = (title ?? "");
 		card.dataset.updated = (updatedAt ?? "");
-		// deletedはここでは触らない（削除/復元はリロード運用なら不要）
 
 		const titleEl = qs(".card-title", card);
 		if (titleEl) titleEl.textContent = displayTitle(title ?? "");
@@ -240,13 +242,11 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 			preview.dataset.loaded = "1";
 		}
 
-		// ★フィルタ中でも表示が追従するように再計算
 		refreshSearch();
 	}
 
-
 	// --------------------------------------------
-	// 表示トグル（ボタン見た目も統一）
+	// 表示トグル（カード内）
 	// --------------------------------------------
 	function setShowButtonOpen(btn, open) {
 		if (!btn) return;
@@ -267,42 +267,18 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 		if (!snippetId) return;
 
 		const card = showBtn.closest(".card");
-
-		// ①カード内にあればそれを使う
-		let box = card?.querySelector('.snippet-preview[data-snippet-id="' + snippetId + '"]');
-
-		// ②なければ（表ビュー）表のプレビュー行を使う
-		if (!box) {
-			const row = showBtn.closest("tr");
-			const previewRow = row?.nextElementSibling;
-			const okRow = previewRow && previewRow.classList.contains("preview-row")
-				&& previewRow.dataset.snippetId === snippetId;
-
-			if (okRow) {
-				previewRow.hidden = false; // 行を出す
-				box = previewRow.querySelector('.snippet-preview[data-snippet-id="' + snippetId + '"]');
-			}
-		}
-
+		const box = card?.querySelector('.snippet-preview[data-snippet-id="' + snippetId + '"]');
 		if (!box) return;
 
-		// 閉じる
 		if (!box.hidden) {
 			box.hidden = true;
-
-			// 表ビューなら行も閉じる
-			const pr = box.closest("tr.preview-row");
-			if (pr) pr.hidden = true;
-
 			setShowButtonOpen(showBtn, false);
 			return;
 		}
 
-		// 開く
 		box.hidden = false;
 		setShowButtonOpen(showBtn, true);
 
-		// 既に読み込み済みなら終わり
 		if (box.dataset.loaded === "1") return;
 
 		const includeDeleted = (document.body.dataset.includeDeleted === "1") ? "1" : "0";
@@ -384,16 +360,12 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 		const snippetId = editBtn?.dataset?.snippetId;
 		if (!snippetId) return;
 
-		// ★検索結果（全体検索）からの編集：groupIdが必要
-		//  - カード側に data-group-id が入っている想定（JSP側）
 		const card = editBtn.closest(".card");
 		const cardGroupId = (card?.dataset?.groupId || editBtn.dataset.groupId || "").trim();
-
 		const selectedGroupId = (document.body.dataset.selectedGroupId || "").trim();
 
-		// ★いまグループ未選択なのに groupId が取れる → グループへ移動してから自動で開く
 		if (!selectedGroupId && cardGroupId) {
-			sessionStorage.setItem("snippetList.autoEditSnippetId", String(snippetId));
+			sessionStorage.setItem(STORAGE_AUTO_EDIT_SNIPPET_KEY, String(snippetId));
 			const includeDeleted = (document.body.dataset.includeDeleted === "1") ? "1" : "0";
 
 			location.href =
@@ -405,7 +377,6 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 		const els = openEditor();
 		if (!els || !els.hidId || !els.t || !els.c || !els.ot || !els.oc) return;
 
-		// ★既存編集
 		__editingIsNew = false;
 
 		try {
@@ -433,19 +404,13 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 		}
 	}
 
-	// ★新規モードで開く（この時点ではDBに何も作らない）
 	function openEditorForNewSnippet() {
 		const els = openEditor();
 		if (!els || !els.hidId || !els.t || !els.c || !els.ot || !els.oc) return;
 
-		// ★新規は id を空にする（保存時にINSERT）
 		els.hidId.value = "";
-
-		// 元コード（右）は空
 		els.ot.value = "";
 		els.oc.value = "";
-
-		// 編集欄も空で開始
 		els.t.value = "";
 		els.c.value = "";
 		els.t.focus();
@@ -487,8 +452,6 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 
 		const card = document.createElement("div");
 		card.className = "card";
-
-		// ★検索/並び替え用 dataset
 		card.dataset.snippetId = String(snippetId);
 		card.dataset.title = (title ?? "");
 		card.dataset.updated = (updatedAt || nowStamp());
@@ -520,10 +483,7 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 		`;
 
 		cards.insertBefore(card, cards.firstChild);
-
-		// ★検索反映
 		refreshSearch();
-
 		return card;
 	}
 
@@ -532,7 +492,6 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 		if (!groupId) { alert("グループが未選択です"); return; }
 		if (isTrashMode()) return;
 
-		// ★追加時点で6件なら編集パネルすら開かない
 		if (countRealSnippetCards() >= 6) {
 			alert("このグループは最大6件までです");
 			return;
@@ -542,7 +501,7 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 	}
 
 	// --------------------------------------------
-	// スニペット操作（既存）
+	// スニペット操作
 	// --------------------------------------------
 	async function handleSnippetRestore(btn) {
 		const ctx = getCtxPath();
@@ -584,7 +543,7 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 			}
 
 			let data = null;
-			try { data = await res.json(); } catch { /* ignore */ }
+			try { data = await res.json(); } catch { }
 
 			if (data && data.needsConfirm) {
 				const ok = confirm(
@@ -666,19 +625,15 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 		const gid = (els.hidGid?.value || "").trim();
 		const gtitle = (els.hidGttl?.value || "").trim();
 
-		const title = (els.t?.value ?? "");   // ★未入力は "" のまま
+		const title = (els.t?.value ?? "");
 		const code = (els.c?.value ?? "");
 
 		els.btnSave.disabled = true;
 
 		try {
-			// ======================================
-			// ★新規：INSERT（保存ボタンで初めて登録）
-			// ======================================
 			if (__editingIsNew) {
 				if (!gid) { alert("グループが未選択です"); return; }
 
-				// ★保存直前にも上限チェック（多重操作対策）
 				if (countRealSnippetCards() >= 6) {
 					alert("このグループは最大6件までです");
 					return;
@@ -691,7 +646,6 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 				});
 
 				if (!res.ok) {
-					// 409 limit を想定
 					let payload = null;
 					const ct = res.headers.get("content-type") || "";
 					if (ct.includes("application/json")) {
@@ -718,12 +672,10 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 					return;
 				}
 
-				// カードを増やす（ここで初めて件数が増える）
 				removeEmptyMessageCardIfExists();
 				insertNewSnippetCard(snippetId, title, extractUpdatedAt(data) || nowStamp());
 				bumpSnippetCount(+1);
 
-				// 新規 → 既存編集モードに切替（idを入れる）
 				els.hidId.value = String(snippetId);
 				els.ot.value = title;
 				els.oc.value = code;
@@ -733,13 +685,9 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 				return;
 			}
 
-			// ======================================
-			// ★既存：UPDATE
-			// ======================================
 			const id = (els.hidId?.value || "").trim();
 			if (!id) { alert("編集対象がありません"); return; }
 
-			// 楽観的にUI反映（画面は空なら(無題)表示、DBは""送信）
 			updateCardUI(id, title, code, nowStamp());
 
 			const res = await fetch(ctx + "/SnippetUpdateServlet", {
@@ -765,7 +713,6 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 
 			await sleep(200);
 
-			// 最新を取り直して確定反映（updated_at整合用）
 			let latest = null;
 			try {
 				const r2 = await fetch(
@@ -798,7 +745,7 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 	}
 
 	// --------------------------------------------
-	// グループ操作（既存）
+	// グループ操作
 	// --------------------------------------------
 	async function handleGroupTrashMove(btn) {
 		const ctx = getCtxPath();
@@ -888,7 +835,7 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 	}
 
 	// --------------------------------------------
-	// クリックルーティング（ここが一覧の心臓）
+	// クリックルーティング（通常モードのみ）
 	// --------------------------------------------
 	async function onDocumentClick(e) {
 		const stop = () => { e.preventDefault(); e.stopPropagation(); };
@@ -927,33 +874,32 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 	function init() {
 		if (!document.body?.classList?.contains("snippet-list-page")) return;
 
+		// 検索は allMode でも使う（遷移だけ）
+		initSearchFeature();
+
+		// ★全体表モードは「表はサーバ表示のみ」なので、ここで終了
+		if (isAllMode()) return;
+
 		document.addEventListener("click", onDocumentClick);
 
 		const els = getEditorEls();
 
-		// ★キャンセル：新規なら何も作ってないので閉じるだけ
 		if (els?.btnCancel) els.btnCancel.addEventListener("click", () => {
 			__editingIsNew = false;
 			closeEditor(true);
 		});
 
-		// 保存：新規ならINSERT、既存ならUPDATE
 		if (els?.btnSave) els.btnSave.addEventListener("click", handleEditSave);
 
-		// 表示ボタン初期化（見た目だけ）
 		qsa(".btn-show-snippet").forEach((btn) => {
 			btn.classList.add("btn--secondary");
 			btn.classList.remove("btn--primary");
 			if ((btn.textContent || "").trim() === "閉じる") btn.textContent = "表示";
 		});
 
-		// ★検索
-		initSearchFeature();
-
-		// ★検索結果 → グループへ移動後に、自動で編集を開く
-		const autoId = sessionStorage.getItem("snippetList.autoEditSnippetId");
+		const autoId = sessionStorage.getItem(STORAGE_AUTO_EDIT_SNIPPET_KEY);
 		if (autoId) {
-			sessionStorage.removeItem("snippetList.autoEditSnippetId");
+			sessionStorage.removeItem(STORAGE_AUTO_EDIT_SNIPPET_KEY);
 			const btn = document.querySelector('.btn-edit-snippet[data-snippet-id="' + autoId + '"]');
 			if (btn) btn.click();
 		}
@@ -965,7 +911,7 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 		init();
 	}
 
-	// ★autoジャンプ（検索結果→グループ→該当スニペット）
+	// ★autoジャンプ（通常モードのみ）
 	autoFocusSnippetFromQuery();
 
 })();
