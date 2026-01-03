@@ -578,6 +578,17 @@ async function restoreSelectedGroupAll() {
 
 	location.reload();
 }
+
+// ===============================
+// ★追加：codeForm 内「グループに1件追加」の下書き状態
+// - 追加ボタンではDBに触らない
+// - 上の「登録(submit)」を押した時だけ SnippetAddServlet へPOSTしてINSERT
+// - キャンセルで下書きを破棄（DB未登録なので取り消し不要）
+// ===============================
+let __pendingAddGroupId = "";   // 追加先グループID（下書き中のみ）
+let __pendingAddMode = false;   // trueの時は submit を横取りして insert
+
+
 // ===============================
 // ★スニペット追加 → 追加直後に編集へ（リロード後に自動クリック）
 // ===============================
@@ -587,64 +598,123 @@ function getGroupSnippetCount(groupId) {
 	return groupEl.querySelectorAll('[data-role="snippetColumn"]').length;
 }
 
-async function addSnippetAndEdit(groupId) {
+function getActiveGroupTitle() {
+	const activeGroup = document.querySelector(".snippet-group.active");
+	const titleEl = activeGroup?.querySelector(".group-title");
+	if (!titleEl) return "";
+	let t = (titleEl.textContent || "").trim();
+	t = t.replace(/\(ゴミ箱\)\s*$/, "").trim();
+	return t;
+}
+
+function startDraftAddToGroup(groupId) {
 	if (document.body.classList.contains("is-trash")) return;
 
-	// ★上限チェック（codeForm は MAX_COLUMNS まで）
+	// ★上限チェック（表示上の列数）
 	const current = getGroupSnippetCount(groupId);
 	if (current >= MAX_COLUMNS) {
 		alert(`このグループは最大 ${MAX_COLUMNS} 件までです（現在 ${current} 件）`);
 		return;
 	}
 
+	__pendingAddGroupId = String(groupId);
+	__pendingAddMode = true;
 
-	const contextPath = document.body.dataset.contextPath || "";
+	// 上フォームへ誘導
+	const topPane = document.querySelector('[data-role="topPane"]') || document.querySelector(".group1");
+	topPane?.scrollIntoView({ behavior: "smooth", block: "start" });
 
-	const res = await fetch(`${contextPath}/SnippetAddServlet`, {
-		method: "POST",
-		headers: { "Content-Type": "application/x-www-form-urlencoded" },
-		body: "groupId=" + encodeURIComponent(groupId)
+	// hidden（あれば流用）
+	const editMode = document.getElementById("editMode");
+	const editSnippetId = document.getElementById("editSnippetId");
+	const editGroupId = document.getElementById("editGroupId");
+
+	if (editMode) editMode.value = "1";
+	if (editSnippetId) editSnippetId.value = "";
+	if (editGroupId) editGroupId.value = String(groupId);
+
+	// グループ名は固定（既存グループへ追加）
+	const groupTitleInput = document.getElementById("edit-group-title");
+	if (groupTitleInput) {
+		groupTitleInput.value = getActiveGroupTitle() || groupTitleInput.value || "";
+		groupTitleInput.disabled = true;
+		groupTitleInput.required = false;
+	}
+
+	// 入力は空で開始（空文字でもOK）
+	const t1 = document.querySelector('[data-role="editTitle"]') || document.getElementById("edit-title");
+	const c1 = document.querySelector('[data-role="editCode"]') || document.getElementById("edit-code");
+	if (t1) t1.value = "";
+	if (c1) c1.value = "";
+
+	const t2 = document.getElementById("title2");
+	const c2 = document.getElementById("code2");
+	if (t2) t2.value = "";
+	if (c2) c2.value = "";
+
+	// キャンセル表示
+	const cancelBtn =
+		document.querySelector('[data-action="cancelEdit"]') ||
+		document.getElementById("btn-cancel-edit");
+	if (cancelBtn) {
+		cancelBtn.hidden = false;
+		cancelBtn.removeAttribute("hidden");
+		cancelBtn.style.display = "";
+	}
+
+	// ★追加下書きは editing ではなく adding
+	document.body.classList.add("is-adding");
+	document.body.classList.remove("is-editing");
+
+	// ★ボタン文言も分かりやすく（任意）
+	const submitBtn =
+		document.querySelector('[data-action="submit"]') ||
+		document.getElementById("btn-submit");
+	if (submitBtn) submitBtn.textContent = "追加保存";
+
+	syncCancelVisibility();
+
+	console.log("is-adding?", document.body.classList.contains("is-adding"));
+
+	const btnA = document.querySelector('[data-action="cancelEdit"]');
+	const btnB = document.getElementById("btn-cancel-edit");
+	console.log("cancel btn found?", { btnA, btnB });
+
+	syncCancelVisibility();
+
+	console.log("after sync:", {
+		hiddenA: btnA?.hidden,
+		hiddenB: btnB?.hidden,
+		styleA: btnA ? btnA.getAttribute("style") : null,
+		styleB: btnB ? btnB.getAttribute("style") : null,
 	});
 
-	if (!res.ok) {
-		const ct = res.headers.get("content-type") || "";
-		if (ct.includes("application/json")) {
-			const data = await res.json().catch(() => null);
-			if (res.status === 409 && data?.error === "limit") {
-				alert(`このグループは最大 ${data.max} 件までです（現在 ${data.current} 件）`);
-				return;
-			}
-		}
-		const txt = await res.text().catch(() => "");
-		alert("追加に失敗しました（" + res.status + "）");
-		console.error(txt);
-		return;
+	const btn = document.querySelector('[data-action="cancelEdit"]') || document.getElementById("btn-cancel-edit");
+	if (btn) {
+		const cs = getComputedStyle(btn);
+		console.log("cancel computed:", {
+			hiddenProp: btn.hidden,
+			hasHiddenAttr: btn.hasAttribute("hidden"),
+			display: cs.display,
+			visibility: cs.visibility,
+			opacity: cs.opacity,
+			pointerEvents: cs.pointerEvents,
+			position: cs.position,
+			zIndex: cs.zIndex,
+			rect: btn.getBoundingClientRect(),
+			offsetParent: btn.offsetParent, // nullならdisplay:none等の可能性
+		});
 	}
 
 
-	// JSONかどうか確認（保険）
-	const ct = res.headers.get("content-type") || "";
-	if (!ct.includes("application/json")) {
-		const txt = await res.text().catch(() => "");
-		console.error("SnippetAddServlet returned non-JSON:", ct, txt);
-		alert("追加はできましたが、JSONが返っていません（SnippetAddServletを確認）");
-		location.reload();
-		return;
-	}
 
-	const data = await res.json().catch(() => null);
-	const snippetId = data?.snippetId; // ★これが必要
 
-	if (!snippetId) {
-		console.warn("SnippetAddServlet: snippetId missing", data);
-		location.reload();
-		return;
-	}
 
-	// ★リロード後に edit を自動で押すため保存
-	localStorage.setItem(STORAGE_AUTO_EDIT_SNIPPET_KEY, String(snippetId));
+}
 
-	location.reload();
+// 呼び出し側を壊さないため関数名は維持
+async function addSnippetAndEdit(groupId) {
+	startDraftAddToGroup(groupId);
 }
 
 
@@ -682,6 +752,49 @@ document.addEventListener("click", (e) => {
 		const column = e.target.closest('[data-role="snippetColumn"]') || e.target.closest(".code-column");
 		if (!column) return;
 		Promise.resolve(restoreSnippet(column)).catch(console.error);
+		return;
+	}
+
+	// ★追加：編集（橋渡し）
+	const isEditSnippet = !!e.target.closest(".btn-edit-snippet");
+	if (action === "editSnippet" || isEditSnippet) {
+		if (document.body.classList.contains("is-trash")) return;
+		if (document.body.classList.contains("is-adding")) return;
+
+		const btn =
+			e.target.closest('[data-action="editSnippet"]') ||
+			e.target.closest(".btn-edit-snippet");
+
+		const col =
+			btn?.closest('[data-role="snippetColumn"]') ||
+			btn?.closest(".code-column");
+
+		if (!col) return;
+
+		// 余計な表示（deletedラベル等）を除外して文字だけ取る
+		const getTextExcluding = (rootEl, excludeSelector) => {
+			if (!rootEl) return "";
+			const clone = rootEl.cloneNode(true);
+			clone.querySelectorAll(excludeSelector).forEach(n => n.remove());
+			return (clone.textContent || "").trim();
+		};
+
+		const groupEl = col.closest(".snippet-group");
+		const groupTitleEl = groupEl?.querySelector(".group-title");
+
+		const h4 = col.querySelector("h4");
+		const code = col.querySelector("pre.code-box code")?.textContent ?? "";
+
+		const payload = {
+			snippetId: col.dataset.snippetId || "",
+			groupId: col.dataset.groupId || "",
+			groupTitle: getTextExcluding(groupTitleEl, "span.deleted"),
+			title: getTextExcluding(h4, ".drag-handle, span.deleted"),
+			code
+		};
+
+		// ★ここが橋渡し：編集の実装は codeForm-edit.js に任せる
+		document.dispatchEvent(new CustomEvent("codeform:enterEdit", { detail: payload }));
 		return;
 	}
 
@@ -806,6 +919,7 @@ function initSnippetReorder() {
 		if (!handle) return;
 
 		if (document.body.classList.contains("is-editing")) return;
+		if (document.body.classList.contains("is-adding")) return;
 		if (document.body.classList.contains("is-trash")) return;
 
 		const col = handle.closest(".group2 .code-column");
@@ -930,8 +1044,174 @@ async function saveSnippetOrder(groupId, ids) {
 
 
 // ===============================
+// キャンセル表示同期（共通）
+// ===============================
+function getCancelButton() {
+	return (
+		document.querySelector('[data-action="cancelEdit"]') ||
+		document.getElementById("btn-cancel-edit") ||
+		document.querySelector('#btn-cancel-edit') ||
+		document.querySelector('.btn-cancel-edit') ||
+		document.querySelector('button[name="cancel"]') ||
+		document.querySelector('button[type="button"].cancel') ||
+		null
+	);
+}
+
+function syncCancelVisibility() {
+	const btns = [
+		...document.querySelectorAll('[data-action="cancelEdit"]'),
+		...document.querySelectorAll('#btn-cancel-edit')
+	];
+
+	// 同じ要素が重複して入るので unique 化
+	const uniq = Array.from(new Set(btns));
+	if (!uniq.length) return;
+
+	const show =
+		document.body.classList.contains("is-adding") ||
+		document.body.classList.contains("is-editing");
+
+	uniq.forEach((btn) => {
+		// hidden 属性/プロパティ
+		btn.hidden = !show;
+		if (show) btn.removeAttribute("hidden");
+
+		// ★CSSの display:none を確実に潰す（!important）
+		btn.style.setProperty("display", show ? "inline-block" : "none", "important");
+		btn.style.setProperty("visibility", show ? "visible" : "hidden", "important");
+		btn.style.setProperty("opacity", show ? "1" : "0", "important");
+
+		// 埋もれ対策
+		btn.style.setProperty("position", "relative", "important");
+		btn.style.setProperty("z-index", "9999", "important");
+	});
+}
+
+
+
+
+
+// ===============================
 // 初期化
 // ===============================
+function endDraftAddMode() {
+	console.log("endDraftAddMode fired @", new Date().toISOString());
+
+	__pendingAddGroupId = "";
+	__pendingAddMode = false;
+
+	// hidden を戻す
+	const editMode = document.getElementById("editMode");
+	const editSnippetId = document.getElementById("editSnippetId");
+	const editGroupId = document.getElementById("editGroupId");
+	if (editMode) editMode.value = "0";
+	if (editSnippetId) editSnippetId.value = "";
+	if (editGroupId) editGroupId.value = "";
+
+	// グループ名：解除＆空に戻す（★追加開始で value を入れたので戻す）
+	const groupTitleInput = document.getElementById("edit-group-title");
+	if (groupTitleInput) {
+		groupTitleInput.disabled = false;
+		groupTitleInput.required = true;
+		groupTitleInput.readOnly = false;
+		groupTitleInput.value = ""; // ★ここが重要
+	}
+
+	// 左右入力も下書きキャンセルなので空に戻す（任意だが事故が減る）
+	const t1 = document.querySelector('[data-role="editTitle"]') || document.getElementById("edit-title");
+	const c1 = document.querySelector('[data-role="editCode"]') || document.getElementById("edit-code");
+	if (t1) t1.value = "";
+	if (c1) c1.value = "";
+
+	const t2 = document.getElementById("title2");
+	const c2 = document.getElementById("code2");
+	if (t2) t2.value = "";
+	if (c2) c2.value = "";
+
+	const pt = document.getElementById("preview-title");
+	const pc = document.getElementById("preview-code");
+	if (pt) pt.value = "";
+	if (pc) pc.value = "";
+
+	// 送信ボタン文言を戻す（★追加保存のまま問題の修正）
+	const submitBtn =
+		document.querySelector('[data-action="submit"]') ||
+		document.getElementById("btn-submit");
+	if (submitBtn) submitBtn.textContent = "登録";
+
+	// キャンセルは隠す
+	const cancelBtn =
+		document.querySelector('[data-action="cancelEdit"]') ||
+		document.getElementById("btn-cancel-edit");
+	if (cancelBtn) cancelBtn.hidden = true;
+
+	// 状態クラスを戻す
+	document.body.classList.remove("is-editing");
+	document.body.classList.remove("is-adding");
+
+	// 表示同期（あれば）
+	if (typeof syncCancelVisibility === "function") syncCancelVisibility();
+}
+
+
+async function saveDraftAddToGroup() {
+	const contextPath = document.body.dataset.contextPath || "";
+	const groupId = __pendingAddGroupId;
+	if (!groupId) return;
+
+	// 念のため上限チェック
+	const current = getGroupSnippetCount(groupId);
+	if (current >= MAX_COLUMNS) {
+		alert(`このグループは最大 ${MAX_COLUMNS} 件までです（現在 ${current} 件）`);
+		return;
+	}
+
+	const titleEl = document.querySelector('[data-role="editTitle"]') || document.getElementById("edit-title");
+	const codeEl = document.querySelector('[data-role="editCode"]') || document.getElementById("edit-code");
+
+	const title = titleEl?.value ?? "";
+	const code = codeEl?.value ?? "";
+
+	const res = await fetch(`${contextPath}/SnippetAddServlet`, {
+		method: "POST",
+		headers: { "Content-Type": "application/x-www-form-urlencoded" },
+		body:
+			"groupId=" + encodeURIComponent(groupId) +
+			"&title=" + encodeURIComponent(title) +
+			"&code=" + encodeURIComponent(code)
+	});
+
+	if (!res.ok) {
+		const ct = res.headers.get("content-type") || "";
+		if (ct.includes("application/json")) {
+			const data = await res.json().catch(() => null);
+			if (res.status === 409 && data?.error === "limit") {
+				alert(`このグループは最大 ${data.max} 件までです（現在 ${data.current} 件）`);
+				return;
+			}
+		}
+		const txt = await res.text().catch(() => "");
+		console.error("SnippetAddServlet failed:", res.status, txt);
+		alert("保存に失敗しました（" + res.status + "）");
+		return;
+	}
+
+	const data = await res.json().catch(() => null);
+	const snippetId = data?.snippetId;
+	if (!snippetId) {
+		alert("保存はできましたが、IDが取得できませんでした");
+		location.reload();
+		return;
+	}
+
+	// ★追加保存後は編集に入らない（通常モードで戻す）
+	localStorage.removeItem(STORAGE_AUTO_EDIT_SNIPPET_KEY);
+
+	endDraftAddMode();
+	location.reload();
+}
+
 document.addEventListener('DOMContentLoaded', () => {
 	initVerticalResizer();
 	initColumnResizers();
@@ -942,26 +1222,72 @@ document.addEventListener('DOMContentLoaded', () => {
 
 	updateButtonStates();
 
-	// =========================
-	// ★追加：リロード後に自動で編集ボタンを押す
-	// =========================
-	const autoId = localStorage.getItem(STORAGE_AUTO_EDIT_SNIPPET_KEY);
-	if (autoId) {
-		localStorage.removeItem(STORAGE_AUTO_EDIT_SNIPPET_KEY);
+	// ★下書き追加中だけ submit を横取り
+	const form = document.querySelector('[data-role="snippetForm"]') || document.getElementById("snippet-form");
+	if (form && !form.dataset.draftAddInit) {
+		form.dataset.draftAddInit = "1";
+		form.addEventListener("submit", (e) => {
+			if (!__pendingAddMode || !__pendingAddGroupId) return;
 
-		// ゴミ箱だと edit 無効なので保険
-		if (document.body.classList.contains("is-trash")) return;
+			// INSERT ルートに確定したら通常送信を止める
+			e.preventDefault();
 
-		const col = document.querySelector(
-			`[data-role="snippetColumn"][data-snippet-id="${autoId}"]`
-		);
+			Promise.resolve(saveDraftAddToGroup()).catch((err) => {
+				console.error(err);
+				alert("通信に失敗しました");
+			});
+		});
 
-		const editBtn = col?.querySelector('[data-action="editSnippet"], .btn-edit-snippet');
-		if (editBtn) {
-			editBtn.click(); // ★codeForm-edit.js の既存処理をそのまま使う
-		} else {
-			console.warn("auto edit target not found:", autoId);
-		}
 	}
 
+	// ★キャンセルは1本に統合（adding / editing を見て分岐）
+	const cancelBtn =
+		document.querySelector('[data-action="cancelEdit"]') ||
+		document.getElementById("btn-cancel-edit");
+
+	if (cancelBtn && !cancelBtn.dataset.cancelUnifiedInit) {
+		cancelBtn.dataset.cancelUnifiedInit = "1";
+
+		cancelBtn.addEventListener("click", (e) => {
+			const isAdding = document.body.classList.contains("is-adding");
+			const isEditing = document.body.classList.contains("is-editing");
+
+			// 何もしない状態なら通す（リンク/ボタン想定だが安全）
+			if (!isAdding && !isEditing) return;
+
+			e.preventDefault();
+			e.stopPropagation();
+
+			// 追加下書きのキャンセル
+			if (isAdding) {
+				endDraftAddMode();
+				syncCancelVisibility();
+				return;
+			}
+
+
+			// 編集キャンセル（exitEditMode は後述の 3) で外に出す）
+			// ここではカスタムイベントで委譲する（snippet-manager から編集実装に依存しない）
+			document.dispatchEvent(new CustomEvent("codeform:cancelEdit"));
+		});
+	}
+
+
+//	// 既存：リロード後に自動 edit
+//	const autoId = localStorage.getItem(STORAGE_AUTO_EDIT_SNIPPET_KEY);
+//	if (autoId) {
+//		localStorage.removeItem(STORAGE_AUTO_EDIT_SNIPPET_KEY);
+//		if (document.body.classList.contains("is-trash")) return;
+//
+//		const col = document.querySelector(
+//			`[data-role="snippetColumn"][data-snippet-id="${autoId}"]`
+//		);
+//
+//		const editBtn = col?.querySelector('[data-action="editSnippet"], .btn-edit-snippet');
+//		if (editBtn) editBtn.click();
+//		else console.warn("auto edit target not found:", autoId);
+//	}
+
+
 });
+

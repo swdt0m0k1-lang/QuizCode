@@ -29,7 +29,7 @@ public class SnippetAddServlet extends HttpServlet {
 			return;
 		}
 
-		int groupId;
+		final int groupId;
 		try {
 			groupId = Integer.parseInt(groupIdParam);
 		} catch (NumberFormatException e) {
@@ -37,11 +37,25 @@ public class SnippetAddServlet extends HttpServlet {
 			return;
 		}
 
+		// ★空でも "" として受け取ってOK（要件）
+		String title = request.getParameter("title");
+		String code = request.getParameter("code");
+		if (title == null)
+			title = "";
+		if (code == null)
+			code = "";
+
+		// ★整形はお好み（空を許すなら trim() は付けない方が安全）
+		String formattedCode = code
+				.replace("\t", "    ")
+				.replaceAll(" +\n", "\n");
+		// formattedCode = formattedCode.trim(); // ←空白だけも消えるので要件次第
+
 		CodeSnippetDAO dao = new CodeSnippetDAO();
 
-		// ★追加：上限チェック（deleted含む総数）
 		final int currentCount;
 		try {
+			// ★deleted含む総数で上限を統一するなら countByGroupId()
 			currentCount = dao.countByGroupId(groupId);
 		} catch (SQLException e) {
 			throw new ServletException("SnippetAdd count failed", e);
@@ -56,18 +70,17 @@ public class SnippetAddServlet extends HttpServlet {
 			return;
 		}
 
-		// 空スニペットを1件追加
 		CodeSnippet snippet = new CodeSnippet(
-				0, groupId, "", "", false, null, null);
+				0, groupId, title, formattedCode, false, null, null);
 
 		try {
-			dao.insert(snippet); // ★ここで snippet.id が採番される前提
+			dao.insert(snippet); // ★insert後に snippet.getId() が取れる実装が前提
 		} catch (SQLException e) {
 			throw new ServletException("SnippetAdd failed", e);
 		}
 
-		// JSONで返す（redirect禁止）
 		response.setContentType("application/json; charset=UTF-8");
+		// updatedAt も返せるなら返した方がUIが安定（daoが取得できるなら）
 		response.getWriter().write("{\"snippetId\":" + snippet.getId() + "}");
 	}
 }

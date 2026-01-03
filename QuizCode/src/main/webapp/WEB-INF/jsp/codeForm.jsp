@@ -23,7 +23,8 @@
 
 <!-- JS -->
 <script defer
-	src="${pageContext.request.contextPath}/js/snippet-manager.js?v=20251231_2"></script>
+	src="${pageContext.request.contextPath}/js/snippet-manager.js?v=20260103_1"></script>
+
 <script defer
 	src="${pageContext.request.contextPath}/js/codeForm-edit.js"></script>
 

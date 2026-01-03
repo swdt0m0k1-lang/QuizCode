@@ -1,4 +1,36 @@
+/* ==================================================
+   /js/codeForm-edit.js
+   - snippet-manager からの橋渡し（enterEdit / cancelEdit）を受ける
+   - ★is-adding(追加下書き)中は編集モードに入らない（状態破壊防止）
+   - ★exitEditMode は is-adding を触らない（追加は snippet-manager が管理）
+================================================== */
+
 (() => {
+	// ===============================
+	// snippet-manager からの橋渡しを受ける
+	// ===============================
+	document.addEventListener("codeform:enterEdit", (e) => {
+		if (document.body.classList.contains("is-adding")) return;
+
+		const data = e.detail || {};
+		if (typeof window.enterEditMode === "function") {
+			window.enterEditMode(data);
+
+			const titleInput =
+				document.getElementById("edit-title") ||
+				document.querySelector('#input-columns .code-column input[type="text"]');
+			titleInput?.focus();
+		}
+	});
+
+	document.addEventListener("codeform:cancelEdit", () => {
+		if (document.body.classList.contains("is-adding")) return;
+
+		if (typeof window.exitEditMode === "function") {
+			window.exitEditMode(true);
+		}
+	});
+
 	// ===============================
 	// 要素参照（data-action 優先 / ID互換）
 	// ===============================
@@ -9,7 +41,6 @@
 
 	const ctx = document.body.dataset.contextPath || "";
 
-	// hidden（更新対象）
 	const editSnippetId =
 		document.getElementById("editSnippetId") ||
 		document.querySelector('input[name="editSnippetId"]');
@@ -18,12 +49,10 @@
 		document.getElementById("editGroupId") ||
 		document.querySelector('input[name="editGroupId"]');
 
-	// グループ名
 	const groupTitleInput =
 		document.getElementById("edit-group-title") ||
 		document.querySelector('input[name="groupTitle"]');
 
-	// 左（編集）
 	const titleInput =
 		document.getElementById("edit-title") ||
 		document.querySelector('#input-columns .code-column input[type="text"]');
@@ -32,7 +61,6 @@
 		document.getElementById("edit-code") ||
 		document.querySelector('#input-columns .code-column textarea');
 
-	// 送信/キャンセル（data-action優先）
 	const btnSubmit =
 		document.querySelector('[data-action="submit"]') ||
 		document.getElementById("btn-submit");
@@ -44,105 +72,58 @@
 	const registerAction = "CodeFormRegisterServlet";
 	const updateAction = `${ctx}/SnippetUpdateServlet`;
 
-
 	// ==============================
-	// 右側プレビュー（readonly）
-	// - 選択/コピーはしやすく（フォーカスは許可）
-	// - ただしフォーカスリング（黒枠）だけ確実に消す（JSで上書き）
+	// 右側プレビュー（readonly）フォーカスリング除去
 	// ==============================
 	(function initNoFocusRightPreview() {
 		const PREVIEW_SEL =
 			'[data-role="rightPreview"] #preview-title, [data-role="rightPreview"] #preview-code,' +
-			'.right-preview #preview-title, .right-preview #preview-code';
+			".right-preview #preview-title, .right-preview #preview-code";
 
 		function isPreviewField(el) {
 			return !!el && el.matches && el.matches(PREVIEW_SEL);
 		}
 
 		function killFocusRing(el) {
-			// outline / shadow / borderハイライトを潰す
 			el.style.outline = "none";
 			el.style.boxShadow = "none";
 			el.style.webkitBoxShadow = "none";
-
-			// ブラウザが border-color を変えるケースの保険
 			el.style.borderColor = "transparent";
-
-			// 見た目は「表示専用」寄せ（必要なら）
 			el.style.background = "transparent";
-			el.style.cursor = "text"; // ★コピーできると分かるカーソル
+			el.style.cursor = "text";
 		}
 
-		// pointerdown の時点で一旦スタイルを当てる（クリック直後の見た目に効く）
 		document.addEventListener(
 			"pointerdown",
 			(e) => {
 				const el = e.target;
 				if (!isPreviewField(el)) return;
 				killFocusRing(el);
-				// preventDefault/blur はしない（＝ドラッグ選択しやすい）
 			},
 			{ capture: true }
 		);
 
-		// focusin は :focus-visible が付いた「後」にリングが出ることがあるので、
-		// 1フレーム遅らせて上書きする（これが確実）
 		document.addEventListener(
 			"focusin",
 			(e) => {
 				const el = e.target;
 				if (!isPreviewField(el)) return;
-
 				killFocusRing(el);
 				requestAnimationFrame(() => killFocusRing(el));
 			},
 			{ capture: true }
 		);
 
-		// 念のため：ページロード時にも適用
 		document.querySelectorAll(PREVIEW_SEL).forEach((el) => killFocusRing(el));
 	})();
 
-
-	// -----------------------------
-	// 下の「編集」→ 上へ転送
-	// -----------------------------
-	document.addEventListener("click", (e) => {
-		// data-action を優先（互換で旧クラスも拾う）
-		const btn =
-			e.target.closest('[data-action="editSnippet"]') ||
-			e.target.closest(".btn-edit-snippet");
-
-		if (!btn) return;
-
-		const col = btn.closest(".group2 .code-column");
-		if (!col) return;
-
-		const snippetId = col.dataset.snippetId || "";
-		const groupId = col.dataset.groupId || "";
-
-		const groupEl = col.closest(".snippet-group");
-		const groupTitleEl = groupEl?.querySelector(".group-title");
-		const groupTitle = getTextExcluding(groupTitleEl, "span.deleted");
-
-		const h4 = col.querySelector("h4");
-		const title = getTextExcluding(h4, ".drag-handle, span.deleted");
-
-		const code = col.querySelector("pre.code-box code")?.textContent ?? "";
-
-		enterEditMode({ snippetId, groupId, groupTitle, title, code });
-		titleInput?.focus();
-	});
-
-	// -----------------------------
-	// キャンセル
-	// -----------------------------
-	btnCancel?.addEventListener("click", () => exitEditMode(true));
-
-	// -----------------------------
+	// ==============================
 	// 編集モードなのに対象IDがない submit は禁止（事故防止）
-	// -----------------------------
+	// ★is-adding（追加下書き）は snippet-manager が横取りするので弾かない
+	// ==============================
 	form.addEventListener("submit", (e) => {
+		if (document.body.classList.contains("is-adding")) return;
+
 		if (document.body.classList.contains("is-editing")) {
 			if (!editSnippetId?.value) {
 				e.preventDefault();
@@ -152,49 +133,56 @@
 		}
 	});
 
+	// ==============================
+	// enter / exit
+	// ==============================
 	function enterEditMode({ snippetId, groupId, groupTitle, title, code }) {
-		// 1) 必ず上の入力エリアを2列へ整形
+		if (document.body.classList.contains("is-adding")) return;
+
 		normalizeInputColumnsToTwo();
 
-		// 2) 編集モードON
 		document.body.classList.add("is-editing");
 
 		if (editSnippetId) editSnippetId.value = snippetId;
 		if (editGroupId) editGroupId.value = groupId;
 
-		// グループ名：編集可能
 		if (groupTitleInput) {
 			groupTitleInput.value = groupTitle;
 			groupTitleInput.readOnly = false;
+			groupTitleInput.disabled = false;
 		}
 
-		// 左：編集
 		if (titleInput) titleInput.value = title;
 		if (codeArea) codeArea.value = code;
 
-		// 右要素は生成されている可能性があるので「今」取り直す
 		const title2Now = document.getElementById("title2");
 		const code2Now = document.getElementById("code2");
 		const previewTitleNow = document.getElementById("preview-title");
 		const previewCodeNow = document.getElementById("preview-code");
 
-		// 右：編集前プレビュー
 		if (previewTitleNow) previewTitleNow.value = title;
 		if (previewCodeNow) previewCodeNow.value = code;
 
-		// 更新中は右（登録2本目）を送信対象から外す
 		if (title2Now) title2Now.removeAttribute("name");
 		if (code2Now) code2Now.removeAttribute("name");
 
-		// 更新へ
 		form.action = updateAction;
 
 		if (btnSubmit) btnSubmit.textContent = "更新保存";
-		if (btnCancel) btnCancel.hidden = false;
 
-		// 列数が変わっている可能性があるのでボタン状態も更新
+		// ★ここが今回の本題：追加キャンセル由来の inline(!important) を消して、編集で必ず出す
+		if (btnCancel) {
+			btnCancel.hidden = false;
+			btnCancel.removeAttribute("hidden");
+
+			// inline style を強制リセット（display:none!important 等の後遺症対策）
+			btnCancel.removeAttribute("style");
+
+			// snippet-manager 側の共通同期があるなら、最終確定させる
+			if (typeof syncCancelVisibility === "function") syncCancelVisibility();
+		}
+
 		if (typeof updateButtonStates === "function") updateButtonStates();
-
 		bringResizerToFront();
 	}
 
@@ -204,13 +192,11 @@
 		if (editSnippetId) editSnippetId.value = "";
 		if (editGroupId) editGroupId.value = "";
 
-		// 右要素は「今」取り直す
 		const title2Now = document.getElementById("title2");
 		const code2Now = document.getElementById("code2");
 		const previewTitleNow = document.getElementById("preview-title");
 		const previewCodeNow = document.getElementById("preview-code");
 
-		// 右（登録2本目）のnameを戻す
 		if (title2Now) title2Now.setAttribute("name", "title");
 		if (code2Now) code2Now.setAttribute("name", "code");
 
@@ -220,36 +206,25 @@
 		if (btnCancel) btnCancel.hidden = true;
 
 		if (clearInputs) {
-			// キャンセル時：グループ名も消す
 			if (groupTitleInput) groupTitleInput.value = "";
-
 			if (titleInput) titleInput.value = "";
 			if (codeArea) codeArea.value = "";
-
 			if (previewTitleNow) previewTitleNow.value = "";
 			if (previewCodeNow) previewCodeNow.value = "";
 		}
 
 		if (typeof updateButtonStates === "function") updateButtonStates();
 		bringResizerToFront();
+
+		if (typeof syncCancelVisibility === "function") syncCancelVisibility();
 	}
 
-	// -----------------------------
+	window.enterEditMode = enterEditMode;
+	window.exitEditMode = exitEditMode;
+
+	// ==============================
 	// utils
-	// -----------------------------
-	function getTextExcluding(rootEl, excludeSelector) {
-		if (!rootEl) return "";
-		const clone = rootEl.cloneNode(true);
-		clone.querySelectorAll(excludeSelector).forEach((n) => n.remove());
-		return (clone.textContent || "").trim();
-	}
-
-	/**
-	 * 上部 input-columns を「必ず 2列（left / resizer / right）」にする
-	 * - right-column が無ければ作成
-	 * - 列が増えていたら削除
-	 * - resizer は既存を優先。無ければ作成
-	 */
+	// ==============================
 	function normalizeInputColumnsToTwo() {
 		const columns = document.getElementById("input-columns");
 		if (!columns) return;
@@ -289,7 +264,6 @@
 			columns.insertBefore(resizer, right);
 		}
 
-		// 新しくresizerを作った場合、イベントが付いてないので initColumnResizers を呼ぶ
 		if (typeof initColumnResizers === "function") initColumnResizers(columns);
 
 		resizer.style.position = "relative";

@@ -90,6 +90,62 @@ public class CodeSnippetDAO {
 		}
 		return null;
 	}
+	// ファイル名: dao/CodeSnippetDAO.java
+
+	public int countNotDeletedByGroupId(int groupId) throws SQLException {
+		String sql = """
+					SELECT COUNT(*)
+					  FROM code_snippets
+					 WHERE group_id = ?
+					   AND deleted = FALSE
+				""";
+
+		try (Connection con = DbUtil.getConnection();
+				PreparedStatement ps = con.prepareStatement(sql)) {
+			ps.setInt(1, groupId);
+			try (ResultSet rs = ps.executeQuery()) {
+				rs.next();
+				return rs.getInt(1);
+			}
+		}
+	}
+
+	public int insertAndGetId(int groupId, String title, String code) throws SQLException {
+		String sql = """
+					INSERT INTO code_snippets (group_id, title, code, deleted, created_at, updated_at, sort_order)
+					VALUES (?, ?, ?, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 1)
+				""";
+
+		try (Connection con = DbUtil.getConnection();
+				PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+
+			ps.setInt(1, groupId);
+			ps.setString(2, title); // "" OK
+			ps.setString(3, code); // "" OK
+
+			ps.executeUpdate();
+
+			try (ResultSet keys = ps.getGeneratedKeys()) {
+				if (keys.next())
+					return keys.getInt(1);
+				throw new SQLException("generated key not returned");
+			}
+		}
+	}
+
+	// ※updatedAtが不要ならServlet側もDAO側もこのメソッドは削除してOK
+	public String findUpdatedAtById(int id) throws SQLException {
+		String sql = "SELECT updated_at FROM code_snippets WHERE id = ?";
+		try (Connection con = DbUtil.getConnection();
+				PreparedStatement ps = con.prepareStatement(sql)) {
+			ps.setInt(1, id);
+			try (ResultSet rs = ps.executeQuery()) {
+				if (rs.next())
+					return rs.getString(1);
+				return null;
+			}
+		}
+	}
 
 	/* =========================
 	 * 登録系

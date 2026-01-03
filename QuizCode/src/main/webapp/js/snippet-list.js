@@ -4,6 +4,12 @@
  * - initは1回だけ
  * - clickはデリゲーション（documentに1本）
  * - save/cancelはinitで1回だけバインド
+ *
+ * ★要件対応:
+ *  - 「追加」はDBに作らない（保存時にINSERT）
+ *  - 6件上限（クライアント/サーバ両方）
+ *  - title/code が空でも "" で登録
+ *  - キャンセルは取り消し（＝何も作ってないので閉じるだけ）
  */
 
 (function() {
@@ -72,6 +78,14 @@
 		return (document.body.dataset.selectedGroupId || "").trim();
 	}
 
+	// ★「実スニペットカード」だけ数える（メッセージカードを除外）
+	function countRealSnippetCards() {
+		return document.querySelectorAll('.cards .btn-show-snippet[data-snippet-id]').length;
+	}
+
+	// ★編集状態（新規/既存の判定）
+	let __editingIsNew = false;
+
 	// --------------------------------------------
 	// カードUI更新
 	// --------------------------------------------
@@ -79,19 +93,24 @@
 		return qs('.btn-edit-snippet[data-snippet-id="' + id + '"]')?.closest(".card");
 	}
 
+	// ★表示上だけ (無題) にする。DBには "" を送ってOK
+	function displayTitle(title) {
+		return (title === "" ? "(無題)" : title);
+	}
+
 	function updateCardUI(id, title, code, updatedAt) {
 		const card = findCardBySnippetId(id);
 		if (!card) return;
 
 		const titleEl = qs(".card-title", card);
-		if (titleEl) titleEl.textContent = title || "(無題)";
+		if (titleEl) titleEl.textContent = displayTitle(title ?? "");
 
-		const updatedEl = qs('.snippet-updated-at[data-snippet-id="' + id + '"]');
+		const updatedEl = qs('.snippet-updated-at[data-snippet-id="' + id + '"]', card);
 		if (updatedEl) updatedEl.textContent = updatedAt || "-";
 
 		const preview = qs('.snippet-preview[data-snippet-id="' + id + '"]', card);
 		if (preview && !preview.hidden) {
-			preview.textContent = code || "";
+			preview.textContent = code ?? "";
 			preview.dataset.loaded = "1";
 		}
 	}
@@ -150,7 +169,7 @@
 			}
 
 			const data = await res.json();
-			box.textContent = data.code || "";
+			box.textContent = data.code ?? "";
 			box.dataset.loaded = "1";
 
 		} catch (err) {
@@ -217,6 +236,9 @@
 		const els = openEditor();
 		if (!els || !els.hidId || !els.t || !els.c || !els.ot || !els.oc) return;
 
+		// ★既存編集
+		__editingIsNew = false;
+
 		try {
 			const res = await fetch(
 				ctx + "/snippetView?snippetId=" + encodeURIComponent(snippetId) + "&includeDeleted=1",
@@ -230,10 +252,10 @@
 			const data = await res.json();
 			els.hidId.value = String(data.id || snippetId);
 
-			els.ot.value = data.title || "";
-			els.oc.value = data.code || "";
-			els.t.value = data.title || "";
-			els.c.value = data.code || "";
+			els.ot.value = data.title ?? "";
+			els.oc.value = data.code ?? "";
+			els.t.value = data.title ?? "";
+			els.c.value = data.code ?? "";
 			els.t.focus();
 
 		} catch (err) {
@@ -242,80 +264,106 @@
 		}
 	}
 
-	async function handleEditSave() {
-		const els = getEditorEls();
-		if (!els) return;
+	// ★新規モードで開く（この時点ではDBに何も作らない）
+	function openEditorForNewSnippet() {
+		const els = openEditor();
+		if (!els || !els.hidId || !els.t || !els.c || !els.ot || !els.oc) return;
 
-		const ctx = getCtxPath();
-		const id = (els.hidId?.value || "").trim();
-		if (!id) { alert("編集対象がありません"); return; }
+		// ★新規は id を空にする（保存時にINSERT）
+		els.hidId.value = "";
 
-		const gid = (els.hidGid?.value || "").trim();
-		const gtitle = (els.hidGttl?.value || "").trim();
-		const title = els.t?.value || "";
-		const code = els.c?.value || "";
+		// 元コード（右）は空
+		els.ot.value = "";
+		els.oc.value = "";
 
-		els.btnSave.disabled = true;
+		// 編集欄も空で開始
+		els.t.value = "";
+		els.c.value = "";
+		els.t.focus();
 
-		try {
-			updateCardUI(id, title || "(無題)", code || "", nowStamp());
-
-			const res = await fetch(ctx + "/SnippetUpdateServlet", {
-				method: "POST",
-				headers: {
-					"Content-Type": "application/x-www-form-urlencoded",
-					"X-Requested-With": "XMLHttpRequest"
-				},
-				body:
-					"editSnippetId=" + encodeURIComponent(id) +
-					"&editGroupId=" + encodeURIComponent(gid) +
-					"&groupTitle=" + encodeURIComponent(gtitle) +
-					"&title=" + encodeURIComponent(title) +
-					"&code=" + encodeURIComponent(code)
-			});
-
-			if (!res.ok) {
-				const text = await res.text().catch(() => "");
-				console.error("update failed", res.status, text);
-				alert("更新失敗: " + res.status);
-				return;
-			}
-
-			await sleep(200);
-
-			let latest = null;
-			try {
-				const r2 = await fetch(
-					ctx + "/snippetView?snippetId=" + encodeURIComponent(id) + "&includeDeleted=1",
-					{ cache: "no-store" }
-				);
-				if (r2.ok) latest = await r2.json();
-			} catch (err) {
-				console.warn("latest fetch failed", err);
-			}
-
-			if (latest) {
-				const updatedAt = extractUpdatedAt(latest) || nowStamp();
-				updateCardUI(id, latest.title, latest.code, updatedAt);
-				els.ot.value = latest.title || "";
-				els.oc.value = latest.code || "";
-			} else {
-				els.ot.value = title;
-				els.oc.value = code;
-			}
-
-			closeEditor(true);
-
-		} catch (err) {
-			console.error(err);
-			alert("通信に失敗しました");
-		} finally {
-			els.btnSave.disabled = false;
-		}
+		__editingIsNew = true;
 	}
 
 	// --------------------------------------------
-	// スニペット操作
+	// 追加（保存時にINSERTする）
+	// --------------------------------------------
+	function bumpSnippetCount(delta) {
+		const titleSpan = qs(".section-title span");
+		if (!titleSpan) return;
+
+		const txt = titleSpan.textContent || "";
+		const m = txt.match(/\((\d+)\)\s*$/);
+		if (!m) return;
+
+		const n = parseInt(m[1], 10);
+		if (Number.isNaN(n)) return;
+
+		const next = Math.max(0, n + delta);
+		titleSpan.textContent = txt.replace(/\(\d+\)\s*$/, `(${next})`);
+	}
+
+	function removeEmptyMessageCardIfExists() {
+		const cards = qs(".cards");
+		if (!cards) return;
+
+		qsa(".card", cards).forEach(card => {
+			const t = qs(".card-title", card)?.textContent || "";
+			if (t.includes("スニペットがありません")) card.remove();
+		});
+	}
+
+	function insertNewSnippetCard(snippetId, title, updatedAt) {
+		const cards = qs(".cards");
+		if (!cards) return null;
+
+		const card = document.createElement("div");
+		card.className = "card";
+
+		card.innerHTML = `
+			<div class="card-title">${displayTitle(title ?? "")}</div>
+
+			<div class="card-meta">
+				<span>ID:${snippetId}</span>
+				<span>更新: <span class="snippet-updated-at" data-snippet-id="${snippetId}">${updatedAt || nowStamp()}</span></span>
+				<span>状態:有効</span>
+			</div>
+
+			<div class="card-actions snippet-actions">
+				<button class="btn btn--secondary btn--sm btn-show-snippet"
+					type="button" data-snippet-id="${snippetId}">表示</button>
+
+				<button class="btn btn--secondary btn--sm btn-edit-snippet"
+					type="button" data-snippet-id="${snippetId}">編集</button>
+
+				<button class="btn btn--danger btn--sm btn-delete-snippet"
+					type="button" data-snippet-id="${snippetId}">削除</button>
+			</div>
+
+			<div class="snippet-preview" data-snippet-id="${snippetId}" hidden="hidden">
+				<div class="muted">読み込み中...</div>
+			</div>
+		`;
+
+		cards.insertBefore(card, cards.firstChild);
+		return card;
+	}
+
+	async function handleSnippetAdd(btn) {
+		const groupId = btn?.dataset?.groupId || getSelectedGroupId();
+		if (!groupId) { alert("グループが未選択です"); return; }
+		if (isTrashMode()) return;
+
+		// ★追加時点で6件なら編集パネルすら開かない
+		if (countRealSnippetCards() >= 6) {
+			alert("このグループは最大6件までです");
+			return;
+		}
+
+		openEditorForNewSnippet();
+	}
+
+	// --------------------------------------------
+	// スニペット操作（既存）
 	// --------------------------------------------
 	async function handleSnippetRestore(btn) {
 		const ctx = getCtxPath();
@@ -356,7 +404,6 @@
 				return;
 			}
 
-			// needsConfirm が来る設計ならここで対応（来なければ普通にreload）
 			let data = null;
 			try { data = await res.json(); } catch { /* ignore */ }
 
@@ -399,7 +446,6 @@
 
 		btn.disabled = true;
 		try {
-			// ① 個別スニペットを完全削除
 			const res = await postForm(ctx + "/SnippetHardDeleteServlet", { snippetId });
 			if (!res.ok) {
 				const text = await res.text().catch(() => "");
@@ -408,14 +454,12 @@
 				return;
 			}
 
-			// ② ゴミ箱モードなら「空ならグループも消す」を試す
-			//    ※ここで呼ぶ /SnippetGroupHardDeleteServlet は「グループだけ消す」安全版が前提
 			const groupId = getSelectedGroupId();
 			if (isTrashMode() && groupId) {
 				try {
 					const r2 = await postForm(ctx + "/SnippetGroupHardDeleteServlet", { groupId });
 					if (r2.status === 204) {
-						location.href = ctx + "/snippetList"; // groupIdを落とす
+						location.href = ctx + "/snippetList";
 						return;
 					}
 				} catch (e) {
@@ -433,7 +477,149 @@
 	}
 
 	// --------------------------------------------
-	// グループ操作
+	// 保存（新規ならINSERT / 既存ならUPDATE）
+	// --------------------------------------------
+	async function handleEditSave() {
+		const els = getEditorEls();
+		if (!els) return;
+
+		const ctx = getCtxPath();
+		const gid = (els.hidGid?.value || "").trim();
+		const gtitle = (els.hidGttl?.value || "").trim();
+
+		const title = (els.t?.value ?? "");   // ★未入力は "" のまま
+		const code = (els.c?.value ?? "");
+
+		els.btnSave.disabled = true;
+
+		try {
+			// ======================================
+			// ★新規：INSERT（保存ボタンで初めて登録）
+			// ======================================
+			if (__editingIsNew) {
+				if (!gid) { alert("グループが未選択です"); return; }
+
+				// ★保存直前にも上限チェック（多重操作対策）
+				if (countRealSnippetCards() >= 6) {
+					alert("このグループは最大6件までです");
+					return;
+				}
+
+				const res = await postForm(ctx + "/SnippetCreateServlet", {
+					groupId: gid,
+					title: title,
+					code: code
+				});
+
+				if (!res.ok) {
+					// 409 limit を想定
+					let payload = null;
+					const ct = res.headers.get("content-type") || "";
+					if (ct.includes("application/json")) {
+						payload = await res.json().catch(() => null);
+					} else {
+						const text = await res.text().catch(() => "");
+						alert("登録失敗: " + res.status + (text ? ("\n" + text) : ""));
+						return;
+					}
+
+					if (res.status === 409 && payload?.error === "limit") {
+						alert(`このグループは最大${payload.max}件までです（現在 ${payload.current} 件）`);
+						return;
+					}
+
+					alert("登録失敗: " + res.status + (payload ? ("\n" + JSON.stringify(payload)) : ""));
+					return;
+				}
+
+				const data = await res.json().catch(() => null);
+				const snippetId = data?.snippetId;
+				if (!snippetId) {
+					alert("登録はできましたが、IDが取得できませんでした");
+					return;
+				}
+
+				// カードを増やす（ここで初めて件数が増える）
+				removeEmptyMessageCardIfExists();
+				insertNewSnippetCard(snippetId, title, extractUpdatedAt(data) || nowStamp());
+				bumpSnippetCount(+1);
+
+				// 新規 → 既存編集モードに切替（idを入れる）
+				els.hidId.value = String(snippetId);
+				els.ot.value = title;
+				els.oc.value = code;
+				__editingIsNew = false;
+
+				closeEditor(true);
+				return;
+			}
+
+			// ======================================
+			// ★既存：UPDATE
+			// ======================================
+			const id = (els.hidId?.value || "").trim();
+			if (!id) { alert("編集対象がありません"); return; }
+
+			// 楽観的にUI反映（画面は空なら(無題)表示、DBは""送信）
+			updateCardUI(id, title, code, nowStamp());
+
+			const res = await fetch(ctx + "/SnippetUpdateServlet", {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/x-www-form-urlencoded",
+					"X-Requested-With": "XMLHttpRequest"
+				},
+				body:
+					"editSnippetId=" + encodeURIComponent(id) +
+					"&editGroupId=" + encodeURIComponent(gid) +
+					"&groupTitle=" + encodeURIComponent(gtitle) +
+					"&title=" + encodeURIComponent(title) +
+					"&code=" + encodeURIComponent(code)
+			});
+
+			if (!res.ok) {
+				const text = await res.text().catch(() => "");
+				console.error("update failed", res.status, text);
+				alert("更新失敗: " + res.status);
+				return;
+			}
+
+			await sleep(200);
+
+			// 最新を取り直して確定反映（updated_at整合用）
+			let latest = null;
+			try {
+				const r2 = await fetch(
+					ctx + "/snippetView?snippetId=" + encodeURIComponent(id) + "&includeDeleted=1",
+					{ cache: "no-store" }
+				);
+				if (r2.ok) latest = await r2.json();
+			} catch (err) {
+				console.warn("latest fetch failed", err);
+			}
+
+			if (latest) {
+				const updatedAt = extractUpdatedAt(latest) || nowStamp();
+				updateCardUI(id, latest.title ?? "", latest.code ?? "", updatedAt);
+				els.ot.value = latest.title ?? "";
+				els.oc.value = latest.code ?? "";
+			} else {
+				els.ot.value = title;
+				els.oc.value = code;
+			}
+
+			closeEditor(true);
+
+		} catch (err) {
+			console.error(err);
+			alert("通信に失敗しました");
+		} finally {
+			els.btnSave.disabled = false;
+		}
+	}
+
+	// --------------------------------------------
+	// グループ操作（既存）
 	// --------------------------------------------
 	async function handleGroupTrashMove(btn) {
 		const ctx = getCtxPath();
@@ -498,7 +684,6 @@
 		btn.disabled = true;
 
 		try {
-			// ① まず「削除済みを全削除」(本来の役割)
 			const r1 = await postForm(ctx + "/SnippetHardDeleteAllServlet", { groupId });
 			if (!r1.ok) {
 				const text = await r1.text().catch(() => "");
@@ -507,7 +692,6 @@
 				return;
 			}
 
-			// ② 次に「0件ならグループ削除」
 			const r2 = await postForm(ctx + "/SnippetGroupHardDeleteServlet", { groupId });
 
 			if (r2.status === 204) {
@@ -515,7 +699,6 @@
 				return;
 			}
 
-			// 409(まだ残ってる)等 → グループは残す。表示更新だけ。
 			location.reload();
 
 		} catch (e) {
@@ -529,47 +712,56 @@
 	// クリックルーティング（ここが一覧の心臓）
 	// --------------------------------------------
 	async function onDocumentClick(e) {
+		const stop = () => { e.preventDefault(); e.stopPropagation(); };
+
+		const addBtn = e.target.closest('[data-action="addSnippet"], .btn-add-snippet');
+		if (addBtn) { stop(); return Promise.resolve(handleSnippetAdd(addBtn)).catch(console.error); }
+
 		const hardSnippetBtn = e.target.closest(".btn-hard-delete-snippet");
-		if (hardSnippetBtn) return handleSnippetHardDelete(hardSnippetBtn);
+		if (hardSnippetBtn) { stop(); return Promise.resolve(handleSnippetHardDelete(hardSnippetBtn)).catch(console.error); }
 
 		const restoreSnippetBtn = e.target.closest(".btn-restore-snippet");
-		if (restoreSnippetBtn) return handleSnippetRestore(restoreSnippetBtn);
+		if (restoreSnippetBtn) { stop(); return Promise.resolve(handleSnippetRestore(restoreSnippetBtn)).catch(console.error); }
 
 		const deleteSnippetBtn = e.target.closest(".btn-delete-snippet");
-		if (deleteSnippetBtn) return handleSnippetDelete(deleteSnippetBtn);
+		if (deleteSnippetBtn) { stop(); return Promise.resolve(handleSnippetDelete(deleteSnippetBtn)).catch(console.error); }
 
 		const restoreAllBtn = e.target.closest(".btn-restore-all");
-		if (restoreAllBtn) return handleGroupRestoreAll(restoreAllBtn);
+		if (restoreAllBtn) { stop(); return Promise.resolve(handleGroupRestoreAll(restoreAllBtn)).catch(console.error); }
 
 		const hardDeleteAllBtn = e.target.closest(".btn-hard-delete-all");
-		if (hardDeleteAllBtn) return handleGroupHardDeleteAll(hardDeleteAllBtn);
+		if (hardDeleteAllBtn) { stop(); return Promise.resolve(handleGroupHardDeleteAll(hardDeleteAllBtn)).catch(console.error); }
 
 		const groupTrashMoveBtn = e.target.closest(".btn-delete-group");
-		if (groupTrashMoveBtn) return handleGroupTrashMove(groupTrashMoveBtn);
+		if (groupTrashMoveBtn) { stop(); return Promise.resolve(handleGroupTrashMove(groupTrashMoveBtn)).catch(console.error); }
 
 		const editBtn = e.target.closest(".btn-edit-snippet");
-		if (editBtn) return handleEditOpen(editBtn);
+		if (editBtn) { stop(); return Promise.resolve(handleEditOpen(editBtn)).catch(console.error); }
 
 		const showBtn = e.target.closest(".btn-show-snippet");
-		if (showBtn) return handleToggleSnippetShow(showBtn);
+		if (showBtn) { stop(); return Promise.resolve(handleToggleSnippetShow(showBtn)).catch(console.error); }
 	}
 
 	// --------------------------------------------
-	// init（発火タイミングの整合性）
+	// init
 	// --------------------------------------------
 	function init() {
 		if (!document.body?.classList?.contains("snippet-list-page")) return;
 
-		if (!document.body.dataset.contextPath) {
-			console.warn("snippet-list: data-context-path is missing");
-		}
-
 		document.addEventListener("click", onDocumentClick);
 
 		const els = getEditorEls();
-		if (els?.btnCancel) els.btnCancel.addEventListener("click", () => closeEditor(true));
+
+		// ★キャンセル：新規なら何も作ってないので閉じるだけ
+		if (els?.btnCancel) els.btnCancel.addEventListener("click", () => {
+			__editingIsNew = false;
+			closeEditor(true);
+		});
+
+		// 保存：新規ならINSERT、既存ならUPDATE
 		if (els?.btnSave) els.btnSave.addEventListener("click", handleEditSave);
 
+		// 表示ボタン初期化（見た目だけ）
 		qsa(".btn-show-snippet").forEach((btn) => {
 			btn.classList.add("btn--secondary");
 			btn.classList.remove("btn--primary");

@@ -101,8 +101,7 @@ boolean trashMode = (selectedGroup != null && selectedGroup.isDeleted());
 
 			<aside class="sidebar">
 				<div class="sidebar-header">
-					<a href="codeForm">登録ページへ</a><br>
-					グループ
+					<a href="codeForm">登録ページへ</a><br> グループ
 				</div>
 
 				<div class="sidebar-body">
@@ -263,9 +262,12 @@ boolean trashMode = (selectedGroup != null && selectedGroup.isDeleted());
  %>
 							</span>
 
-							<button class="btn btn--primary btn--sm" type="button"
+							<button class="btn btn--primary btn--sm btn-add-snippet"
+								type="button" data-action="addSnippet"
+								data-group-id="<%=selectedGroupId%>"
 								<%=((selectedGroup == null || trashMode) ? "disabled" : "")%>>
-								＋ このグループに追加</button>
+								コードを追加</button>
+
 						</div>
 
 						<div class="section-sub">
