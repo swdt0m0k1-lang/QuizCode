@@ -87,6 +87,57 @@
 	let __editingIsNew = false;
 
 	// --------------------------------------------
+	// 検索（DOMを毎回参照して “追加カード” にも効かせる）
+	// --------------------------------------------
+	function initSearchFeature() {
+		const searchBox = document.getElementById("searchBox");
+		const cardsRoot = document.querySelector(".cards");
+		if (!searchBox || !cardsRoot) return;
+
+		function normalize(str) {
+			return (str || "").toString().toLowerCase().trim();
+		}
+
+		function getCardText(card) {
+			const id = card.dataset.snippetId || "";
+			const title = card.dataset.title || "";
+			const updated = card.dataset.updated || "";
+			const deleted = card.dataset.deleted === "1" ? "deleted" : "active";
+			return normalize([id, title, updated, deleted].join(" "));
+		}
+
+		function applyFilter() {
+			const q = normalize(searchBox.value);   // ★qはここで宣言
+			let hit = 0;
+
+			qsa(".card", cardsRoot).forEach((card) => {
+				if (!card.dataset.snippetId) { card.hidden = false; return; }
+				const ok = (q === "") || getCardText(card).includes(q);
+				card.hidden = !ok;
+				if (ok) hit++;
+			});
+
+			const footer = document.querySelector(".footer");
+			if (footer) footer.textContent = `表示件数: ${hit} / 最終更新: -`;
+		}
+
+		if (searchBox.dataset.bind === "1") return;
+		searchBox.dataset.bind = "1";
+
+		searchBox.addEventListener("input", applyFilter);
+		applyFilter();
+	}
+
+	// ★他の処理からも使えるようにexport的に保持（任意）
+	function refreshSearch() {
+		const searchBox = document.getElementById("searchBox");
+		if (!searchBox) return;
+		// inputイベントを起こして再計算
+		searchBox.dispatchEvent(new Event("input"));
+	}
+
+
+	// --------------------------------------------
 	// カードUI更新
 	// --------------------------------------------
 	function findCardBySnippetId(id) {
@@ -102,6 +153,12 @@
 		const card = findCardBySnippetId(id);
 		if (!card) return;
 
+		// ★検索用datasetも更新（超重要）
+		card.dataset.snippetId = String(id);
+		card.dataset.title = (title ?? "");
+		card.dataset.updated = (updatedAt ?? "");
+		// deletedはここでは触らない（削除/復元はリロード運用なら不要）
+
 		const titleEl = qs(".card-title", card);
 		if (titleEl) titleEl.textContent = displayTitle(title ?? "");
 
@@ -113,7 +170,11 @@
 			preview.textContent = code ?? "";
 			preview.dataset.loaded = "1";
 		}
+
+		// ★フィルタ中でも表示が追従するように再計算
+		refreshSearch();
 	}
+
 
 	// --------------------------------------------
 	// 表示トグル（ボタン見た目も統一）
@@ -319,6 +380,13 @@
 		const card = document.createElement("div");
 		card.className = "card";
 
+		// ★検索/並び替え用 dataset
+		card.dataset.snippetId = String(snippetId);
+		card.dataset.title = (title ?? "");
+		card.dataset.updated = (updatedAt || nowStamp());
+		card.dataset.deleted = "0";
+
+
 		card.innerHTML = `
 			<div class="card-title">${displayTitle(title ?? "")}</div>
 
@@ -345,6 +413,10 @@
 		`;
 
 		cards.insertBefore(card, cards.firstChild);
+
+		// ★検索反映
+		refreshSearch();
+
 		return card;
 	}
 
@@ -767,6 +839,10 @@
 			btn.classList.remove("btn--primary");
 			if ((btn.textContent || "").trim() === "閉じる") btn.textContent = "表示";
 		});
+
+		// ★検索
+		initSearchFeature();
+
 	}
 
 	if (document.readyState === "loading") {

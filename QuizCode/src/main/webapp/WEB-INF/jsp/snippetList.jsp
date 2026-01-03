@@ -81,21 +81,24 @@ boolean trashMode = (selectedGroup != null && selectedGroup.isDeleted());
 
 		<section class="toolbar">
 			<div class="row">
-				🔍 <input type="text" placeholder="title / code / group などで検索">
-				<button class="btn btn--secondary btn--sm" type="button">検索</button>
-				<button class="btn btn--secondary btn--sm" type="button">クリア</button>
+				🔍 <input id="searchBox" type="text"
+					placeholder="title / code / group などで検索">
+				<button id="btnSearch" class="btn btn--secondary btn--sm"
+					type="button">検索</button>
+				<button id="btnClear" class="btn btn--secondary btn--sm"
+					type="button">クリア</button>
+				<span id="searchHit" class="muted" style="margin-left: 8px;"></span>
 			</div>
 
 			<div class="row">
-				表示: <label><input type="radio" checked> 通常</label> <label><input
-					type="radio"> 隠すモード</label> <label style="margin-left: 12px;"><input
-					type="checkbox"> 削除済みも表示</label> 並び: <select>
-					<option>更新日（新→古）</option>
-					<option>更新日（古→新）</option>
-					<option>タイトル順</option>
+				並び: <select id="sortSelect">
+					<option value="updatedDesc">更新日（新→古）</option>
+					<option value="updatedAsc">更新日（古→新）</option>
+					<option value="titleAsc">タイトル順</option>
 				</select>
 			</div>
 		</section>
+
 
 		<main class="main">
 
@@ -323,7 +326,11 @@ boolean trashMode = (selectedGroup != null && selectedGroup.isDeleted());
 							for (CodeSnippet s : snippets) {
 								String cardCls = "card" + (s.isDeleted() ? " is-deleted" : "");
 							%>
-							<div class="<%=cardCls%>">
+							<div class="<%=cardCls%>" data-snippet-id="<%=s.getId()%>"
+								data-title="<%=HtmlEscapeUtil.escapeAndNormalize(s.getTitle())%>"
+								data-updated="<%=(s.getUpdatedAt() == null ? "" : s.getUpdatedAt())%>"
+								data-deleted="<%=s.isDeleted() ? "1" : "0"%>">
+
 								<div class="card-title"><%=HtmlEscapeUtil.escapeAndNormalize(s.getTitle())%></div>
 
 								<div class="card-meta">
