@@ -340,8 +340,8 @@ function initSnippetGroups() {
 	const groups = Array.from(document.querySelectorAll('.snippet-group'));
 	if (!groups.length) return;
 
-	const maxGroups = groups.length;
-	let index = 0;
+	//const maxGroups = groups.length;
+	//let index = 0;
 
 	const picker =
 		document.querySelector('[data-role="groupPicker"]') ||
@@ -580,6 +580,62 @@ async function restoreSelectedGroupAll() {
 }
 
 // ===============================
+// ★追加/編集に入る前に：上フォームを必ず「2カラム固定」に戻す
+// - 左：#edit-title を含む .code-column
+// - 右：.right-column（JSPで用意済）
+// - resizer は 1本だけ残す
+// ===============================
+function normalizeInputColumnsToTwoForCodeForm() {
+	const columns = document.getElementById("input-columns");
+	if (!columns) return;
+
+	const left = document.getElementById("edit-title")?.closest(".code-column");
+	if (!left) return;
+
+	const right = columns.querySelector(".right-column");
+	if (!right) return;
+
+	// resizer は1本だけにする（なければ作る）
+	let resizer = columns.querySelector(".column-resizer");
+	if (!resizer) {
+		resizer = document.createElement("div");
+		resizer.className = "column-resizer";
+		columns.insertBefore(resizer, right);
+	}
+
+	// 余計な resizer を消す
+	columns.querySelectorAll(".column-resizer").forEach((r, idx) => {
+		if (idx === 0) return;
+		r.remove();
+	});
+
+	// 余計な .code-column を消す（left/right以外）
+	Array.from(columns.querySelectorAll(":scope > .code-column")).forEach((col) => {
+		if (col === left || col === right) return;
+		col.remove();
+	});
+
+	// 並び順を強制：left -> resizer -> right
+	if (columns.firstElementChild !== left) {
+		columns.insertBefore(left, columns.firstElementChild);
+	}
+	if (resizer.parentElement !== columns) {
+		columns.insertBefore(resizer, right);
+	}
+	if (resizer.nextElementSibling !== right) {
+		columns.insertBefore(resizer, right);
+	}
+
+	// 幅を素直に戻す
+	left.style.flex = "1 1 0";
+	right.style.flex = "1 1 0";
+
+	// resizer のイベント再付与
+	if (typeof initColumnResizers === "function") initColumnResizers(columns);
+}
+
+
+// ===============================
 // ★追加：codeForm 内「グループに1件追加」の下書き状態
 // - 追加ボタンではDBに触らない
 // - 上の「登録(submit)」を押した時だけ SnippetAddServlet へPOSTしてINSERT
@@ -609,6 +665,10 @@ function getActiveGroupTitle() {
 
 function startDraftAddToGroup(groupId) {
 	if (document.body.classList.contains("is-trash")) return;
+
+	// ★追加開始は「必ず2カラム」へ戻してから（編集と同じスタート地点）
+	normalizeInputColumnsToTwoForCodeForm();
+
 
 	// ★上限チェック（表示上の列数）
 	const current = getGroupSnippetCount(groupId);
@@ -652,6 +712,16 @@ function startDraftAddToGroup(groupId) {
 	if (t2) t2.value = "";
 	if (c2) c2.value = "";
 
+	// ★追加中は「右側」を編集不可＆送信対象外にする
+	if (t2) {
+		t2.readOnly = true;
+		t2.removeAttribute("name"); // ★送信対象から外す
+	}
+	if (c2) {
+		c2.readOnly = true;
+		c2.removeAttribute("name");
+	}
+
 	// キャンセル表示
 	const cancelBtn =
 		document.querySelector('[data-action="cancelEdit"]') ||
@@ -673,44 +743,8 @@ function startDraftAddToGroup(groupId) {
 	if (submitBtn) submitBtn.textContent = "追加保存";
 
 	syncCancelVisibility();
-
-	console.log("is-adding?", document.body.classList.contains("is-adding"));
-
-	const btnA = document.querySelector('[data-action="cancelEdit"]');
-	const btnB = document.getElementById("btn-cancel-edit");
-	console.log("cancel btn found?", { btnA, btnB });
-
-	syncCancelVisibility();
-
-	console.log("after sync:", {
-		hiddenA: btnA?.hidden,
-		hiddenB: btnB?.hidden,
-		styleA: btnA ? btnA.getAttribute("style") : null,
-		styleB: btnB ? btnB.getAttribute("style") : null,
-	});
-
-	const btn = document.querySelector('[data-action="cancelEdit"]') || document.getElementById("btn-cancel-edit");
-	if (btn) {
-		const cs = getComputedStyle(btn);
-		console.log("cancel computed:", {
-			hiddenProp: btn.hidden,
-			hasHiddenAttr: btn.hasAttribute("hidden"),
-			display: cs.display,
-			visibility: cs.visibility,
-			opacity: cs.opacity,
-			pointerEvents: cs.pointerEvents,
-			position: cs.position,
-			zIndex: cs.zIndex,
-			rect: btn.getBoundingClientRect(),
-			offsetParent: btn.offsetParent, // nullならdisplay:none等の可能性
-		});
-	}
-
-
-
-
-
 }
+
 
 // 呼び出し側を壊さないため関数名は維持
 async function addSnippetAndEdit(groupId) {
@@ -1126,8 +1160,15 @@ function endDraftAddMode() {
 
 	const t2 = document.getElementById("title2");
 	const c2 = document.getElementById("code2");
-	if (t2) t2.value = "";
-	if (c2) c2.value = "";
+
+	if (t2) {
+		t2.readOnly = false;
+		t2.setAttribute("name", "title");
+	}
+	if (c2) {
+		c2.readOnly = false;
+		c2.setAttribute("name", "code");
+	}
 
 	const pt = document.getElementById("preview-title");
 	const pc = document.getElementById("preview-code");
@@ -1273,20 +1314,20 @@ document.addEventListener('DOMContentLoaded', () => {
 	}
 
 
-//	// 既存：リロード後に自動 edit
-//	const autoId = localStorage.getItem(STORAGE_AUTO_EDIT_SNIPPET_KEY);
-//	if (autoId) {
-//		localStorage.removeItem(STORAGE_AUTO_EDIT_SNIPPET_KEY);
-//		if (document.body.classList.contains("is-trash")) return;
-//
-//		const col = document.querySelector(
-//			`[data-role="snippetColumn"][data-snippet-id="${autoId}"]`
-//		);
-//
-//		const editBtn = col?.querySelector('[data-action="editSnippet"], .btn-edit-snippet');
-//		if (editBtn) editBtn.click();
-//		else console.warn("auto edit target not found:", autoId);
-//	}
+	//	// 既存：リロード後に自動 edit
+	//	const autoId = localStorage.getItem(STORAGE_AUTO_EDIT_SNIPPET_KEY);
+	//	if (autoId) {
+	//		localStorage.removeItem(STORAGE_AUTO_EDIT_SNIPPET_KEY);
+	//		if (document.body.classList.contains("is-trash")) return;
+	//
+	//		const col = document.querySelector(
+	//			`[data-role="snippetColumn"][data-snippet-id="${autoId}"]`
+	//		);
+	//
+	//		const editBtn = col?.querySelector('[data-action="editSnippet"], .btn-edit-snippet');
+	//		if (editBtn) editBtn.click();
+	//		else console.warn("auto edit target not found:", autoId);
+	//	}
 
 
 });

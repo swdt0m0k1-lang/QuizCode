@@ -34,7 +34,13 @@ body.code-form-page.is-editing [data-action="removeColumn"],
 body.code-form-page.is-editing [data-action="normalizeColumns"],
 body.code-form-page.is-editing #btn-plus,
 body.code-form-page.is-editing #btn-minus,
-body.code-form-page.is-editing #btn-normalize-columns {
+body.code-form-page.is-editing #btn-normalize-columns,
+body.code-form-page.is-adding [data-action="addColumn"],
+body.code-form-page.is-adding [data-action="removeColumn"],
+body.code-form-page.is-adding [data-action="normalizeColumns"],
+body.code-form-page.is-adding #btn-plus,
+body.code-form-page.is-adding #btn-minus,
+body.code-form-page.is-adding #btn-normalize-columns {
 	pointer-events: none;
 	opacity: var(--disabled-opacity);
 	filter: grayscale(1);
@@ -44,6 +50,7 @@ body.code-form-page.is-editing #btn-normalize-columns {
 	color: var(--disabled-text) !important;
 }
 
+
 /* ---------- 1-2) 更新ボタンを強調 ---------- */
 body.code-form-page.is-editing [data-action="submit"],
 body.code-form-page.is-editing #btn-submit {
@@ -51,11 +58,13 @@ body.code-form-page.is-editing #btn-submit {
 }
 
 /* ---------- 1-3) 下（group2）の操作ボタンを無効化 ---------- */
-body.code-form-page.is-editing .group2 button {
+body.code-form-page.is-editing .group2 button,
+body.code-form-page.is-adding .group2 button {
 	pointer-events: none;
 	opacity: var(--disabled-opacity);
 	filter: grayscale(1);
 }
+
 
 
 /* ==================================================
@@ -70,9 +79,12 @@ body.code-form-page #btn-cancel-edit {
 
 /* 編集モード時のみ表示 */
 body.code-form-page.is-editing [data-action="cancelEdit"],
-body.code-form-page.is-editing #btn-cancel-edit {
+body.code-form-page.is-editing #btn-cancel-edit,
+body.code-form-page.is-adding [data-action="cancelEdit"],
+body.code-form-page.is-adding #btn-cancel-edit {
 	display: inline-flex;
 }
+
 
 
 /* ==================================================
@@ -128,7 +140,8 @@ body.code-form-page .right-preview textarea[readonly] {
 	resize: none;
 
 	color: inherit;
-	cursor: text;   /* ★ここだけ変更：テキスト選択カーソル */
+	cursor: text;
+	/* ★ここだけ変更：テキスト選択カーソル */
 }
 
 /* focus / focus-visible リングを完全に無効化 */
@@ -136,6 +149,36 @@ body.code-form-page .right-preview input[readonly]:focus,
 body.code-form-page .right-preview textarea[readonly]:focus,
 body.code-form-page .right-preview input[readonly]:focus-visible,
 body.code-form-page .right-preview textarea[readonly]:focus-visible {
+	outline: none;
+	box-shadow: none;
+}
+
+/* ==================================================
+   4-A) 追加下書き（is-adding）時の右側を「表示専用」寄せ
+   - 右カラムは right-normal を使う（編集前プレビューではない）
+   - JS側で title2/code2 に readOnly を付けている前提
+================================================== */
+
+body.code-form-page.is-adding .right-normal input[readonly],
+body.code-form-page.is-adding .right-normal textarea[readonly] {
+	background: transparent;
+	border: none;
+	outline: none;
+	box-shadow: none;
+
+	padding: 0;
+	resize: none;
+
+	color: inherit;
+	cursor: text;
+	/* コピーしやすい */
+}
+
+/* focus / focus-visible リングを完全に無効化（追加下書き右側） */
+body.code-form-page.is-adding .right-normal input[readonly]:focus,
+body.code-form-page.is-adding .right-normal textarea[readonly]:focus,
+body.code-form-page.is-adding .right-normal input[readonly]:focus-visible,
+body.code-form-page.is-adding .right-normal textarea[readonly]:focus-visible {
 	outline: none;
 	box-shadow: none;
 }
