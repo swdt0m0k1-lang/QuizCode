@@ -689,7 +689,7 @@ function startDraftAddToGroup(groupId) {
 	const editSnippetId = document.getElementById("editSnippetId");
 	const editGroupId = document.getElementById("editGroupId");
 
-	if (editMode) editMode.value = "1";
+	if (editMode) editMode.value = "0";
 	if (editSnippetId) editSnippetId.value = "";
 	if (editGroupId) editGroupId.value = String(groupId);
 
@@ -711,6 +711,14 @@ function startDraftAddToGroup(groupId) {
 	const c2 = document.getElementById("code2");
 	if (t2) t2.value = "";
 	if (c2) c2.value = "";
+
+	// ★追加は right-normal を表示 / right-preview は隠す（状態固定）
+	const rn = document.querySelector('[data-role="rightNormal"]') || document.querySelector(".right-normal");
+	const rp = document.querySelector('[data-role="rightPreview"]') || document.querySelector(".right-preview");
+	if (rn) rn.style.display = "flex";
+	if (rp) rp.style.display = "none";
+
+
 
 	// ★追加中は「右側」を編集不可＆送信対象外にする
 	if (t2) {
