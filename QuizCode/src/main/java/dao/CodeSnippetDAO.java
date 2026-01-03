@@ -7,6 +7,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import model.CodeSnippet;
 import model.SnippetSearchRow;
@@ -17,6 +18,35 @@ public class CodeSnippetDAO {
 	/* =========================
 	 * 取得系
 	 * ========================= */
+
+	public Map<Integer, Integer> countByGroupIds(List<Integer> groupIds, boolean includeDeleted) throws SQLException {
+		Map<Integer, Integer> map = new java.util.HashMap<>();
+		if (groupIds == null || groupIds.isEmpty())
+			return map;
+
+		String in = groupIds.stream().map(x -> "?").collect(java.util.stream.Collectors.joining(","));
+		String sql = """
+				SELECT GROUP_ID, COUNT(*) AS CNT
+				  FROM CODE_SNIPPETS
+				 WHERE GROUP_ID IN (""" + in + ")"
+				+ (includeDeleted ? "" : " AND DELETED = FALSE")
+				+ " GROUP BY GROUP_ID";
+
+		try (Connection con = DbUtil.getConnection();
+				PreparedStatement ps = con.prepareStatement(sql)) {
+
+			int i = 1;
+			for (Integer id : groupIds)
+				ps.setInt(i++, id);
+
+			try (ResultSet rs = ps.executeQuery()) {
+				while (rs.next()) {
+					map.put(rs.getInt("GROUP_ID"), rs.getInt("CNT"));
+				}
+			}
+		}
+		return map;
+	}
 
 	public List<CodeSnippet> findByGroupIdNotDeleted(int groupId) throws SQLException {
 		return findByGroupId(groupId, false);

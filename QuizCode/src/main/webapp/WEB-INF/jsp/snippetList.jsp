@@ -39,6 +39,11 @@ if (includeDeleted == null)
 //★ゴミ箱モード判定（検索結果表示中はOFF扱いにする）
 boolean trashMode = (!searchMode && selectedGroup != null && selectedGroup.isDeleted());
 
+//★左サイド表示用：groupId → 件数
+Map<Integer, Integer> snippetCountByGroup = (Map<Integer, Integer>) request.getAttribute("snippetCountByGroup");
+if (snippetCountByGroup == null) {
+	snippetCountByGroup = java.util.Collections.emptyMap();
+}
 %>
 
 <!DOCTYPE html>
@@ -49,7 +54,6 @@ boolean trashMode = (!searchMode && selectedGroup != null && selectedGroup.isDel
 
 <script defer
 	src="${pageContext.request.contextPath}/js/snippet-list.js"></script>
-
 
 <link rel="stylesheet"
 	href="${pageContext.request.contextPath}/css/layout-all.css">
@@ -126,7 +130,6 @@ boolean trashMode = (!searchMode && selectedGroup != null && selectedGroup.isDel
 			</div>
 		</section>
 
-
 		<main class="main">
 
 			<aside class="sidebar">
@@ -147,17 +150,23 @@ boolean trashMode = (!searchMode && selectedGroup != null && selectedGroup.isDel
 
 						<%
 						List<SnippetGroup> gs = (groupsByCategory == null) ? null : groupsByCategory.get(c.getId());
+
 						if (gs != null && !gs.isEmpty()) {
 							for (SnippetGroup g : gs) {
 								String active = String.valueOf(g.getId()).equals(selectedGroupId) ? "active" : "";
+
+								int cnt = 0;
+								Integer v = snippetCountByGroup.get(g.getId());
+								if (v != null) {
+							cnt = v;
+								}
 						%>
 						<a class="group <%=active%>"
 							href="<%=request.getContextPath()%>/snippetList?groupId=<%=g.getId()%>">
 							<span class="group-id">#<%=g.getId()%></span> <span
 							class="group-title"><%=HtmlEscapeUtil.escapeAndNormalize(g.getTitle())%></span>
-							<span>(-)</span>
+							<span class="badge"><%=cnt%></span>
 						</a>
-
 						<%
 						}
 						} else {
@@ -182,14 +191,19 @@ boolean trashMode = (!searchMode && selectedGroup != null && selectedGroup.isDel
 							if (deletedGroups != null && !deletedGroups.isEmpty()) {
 								for (SnippetGroup g : deletedGroups) {
 									String active = String.valueOf(g.getId()).equals(selectedGroupId) ? "active" : "";
+
+									int cnt = 0;
+									Integer v = snippetCountByGroup.get(g.getId());
+									if (v != null) {
+								cnt = v;
+									}
 							%>
 							<a class="group <%=active%>"
 								href="<%=request.getContextPath()%>/snippetList?groupId=<%=g.getId()%>">
 								<span class="group-id">#<%=g.getId()%></span> <span
 								class="group-title"><%=HtmlEscapeUtil.escapeAndNormalize(g.getTitle())%></span>
-								<span>(T)</span>
+								<span class="badge"><%=cnt%></span>
 							</a>
-
 							<%
 							}
 							} else {
@@ -201,6 +215,7 @@ boolean trashMode = (!searchMode && selectedGroup != null && selectedGroup.isDel
 							}
 							%>
 						</div>
+
 					</div>
 
 				</div>
@@ -224,7 +239,6 @@ boolean trashMode = (!searchMode && selectedGroup != null && selectedGroup.isDel
 						<input type="hidden" id="inline-snippet-id" value=""> <input
 							type="hidden" id="inline-group-id" value=""> <input
 							type="hidden" id="inline-group-title" value="">
-
 
 						<div class="inline-editor__grid">
 							<!-- 左：編集 -->
@@ -259,7 +273,6 @@ boolean trashMode = (!searchMode && selectedGroup != null && selectedGroup.isDel
 						}
 						%>
 					</div>
-
 
 					<div class="content-actions">
 						<%
@@ -311,7 +324,6 @@ boolean trashMode = (!searchMode && selectedGroup != null && selectedGroup.isDel
 								data-group-id="<%=selectedGroupId%>"
 								<%=((searchMode || selectedGroup == null || trashMode) ? "disabled" : "")%>>
 								コードを追加</button>
-
 						</div>
 
 						<div class="section-sub">
@@ -335,7 +347,6 @@ boolean trashMode = (!searchMode && selectedGroup != null && selectedGroup.isDel
 								: ("?groupId=" + selectedGroupId + "&includeDeleted=1"));
 							}
 							%>
-
 
 							<div class="toggle-bar">
 								<span class="toggle-label">表示:</span> <a
@@ -489,12 +500,15 @@ boolean trashMode = (!searchMode && selectedGroup != null && selectedGroup.isDel
 							}
 							%>
 						</div>
+
+					</div>
+				</div>
+			</section>
+
 		</main>
 
 		<footer class="footer"> 表示件数: - / 最終更新: - </footer>
 	</div>
-
-
 
 </body>
 </html>

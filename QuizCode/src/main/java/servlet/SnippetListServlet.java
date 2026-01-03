@@ -2,6 +2,7 @@ package servlet;
 
 import java.io.IOException;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -65,6 +66,32 @@ public class SnippetListServlet extends HttpServlet {
 
 			boolean searchMode = !q.isBlank() && selectedGroupId.isBlank(); // ★グループ未選択のときは「全体検索」にする
 
+			// -----------------------------
+			// ★左サイド用：グループ件数Mapを作成（通常＋削除済み）
+			// -----------------------------
+			List<Integer> allGroupIds = new ArrayList<>();
+
+			// 通常グループ
+			for (List<SnippetGroup> gs : groupsByCategory.values()) {
+				if (gs == null)
+					continue;
+				for (SnippetGroup g : gs)
+					allGroupIds.add(g.getId());
+			}
+
+			// 削除済みグループ（ゴミ箱に出す分）
+			if (deletedGroups != null) {
+				for (SnippetGroup g : deletedGroups)
+					allGroupIds.add(g.getId());
+			}
+
+			Map<Integer, Integer> snippetCountByGroup = snippetDAO.countByGroupIds(allGroupIds, includeDeleted);
+
+			request.setAttribute("snippetCountByGroup", snippetCountByGroup);
+
+			// -----------------------------
+			// 右：選択グループ → スニペット（従来）
+			// -----------------------------
 			SnippetGroup selectedGroup = null;
 			List<CodeSnippet> snippets = null;
 
@@ -74,9 +101,6 @@ public class SnippetListServlet extends HttpServlet {
 			if (searchMode) {
 				searchResults = snippetDAO.searchAll(q, includeDeleted);
 			} else {
-				// -----------------------------
-				// 右：選択グループ → スニペット（従来）
-				// -----------------------------
 				if (!selectedGroupId.isBlank()) {
 					int groupId = Integer.parseInt(selectedGroupId);
 					selectedGroup = groupDAO.findById(groupId);
