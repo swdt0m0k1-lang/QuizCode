@@ -158,6 +158,44 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 	}
 
 
+	function getQueryParam(name) {
+		const u = new URL(location.href);
+		return u.searchParams.get(name);
+	}
+
+	function removeQueryParam(name) {
+		const u = new URL(location.href);
+		u.searchParams.delete(name);
+		history.replaceState({}, "", u.toString());
+	}
+
+	async function autoFocusSnippetFromQuery() {
+		const autoId = getQueryParam("auto");
+		if (!autoId) return;
+
+		const card = document.querySelector(`.cards .card[data-snippet-id="${CSS.escape(autoId)}"]`);
+		if (!card) {
+			// グループは開けたが、includeDeletedなど条件で表示されてない可能性
+			removeQueryParam("auto");
+			return;
+		}
+
+		// スクロール＆強調
+		card.scrollIntoView({ behavior: "smooth", block: "center" });
+		card.classList.add("is-auto-focus");
+		setTimeout(() => card.classList.remove("is-auto-focus"), 1500);
+
+		// できれば「表示」も開く（コード確認まで一気に行ける）
+		const showBtn = card.querySelector(`.btn-show-snippet[data-snippet-id="${CSS.escape(autoId)}"]`);
+		if (showBtn) {
+			try { await handleToggleSnippetShow(showBtn); } catch (e) { /* ignore */ }
+		}
+
+		// autoは1回使ったら消す（更新/コピーで再発動しない）
+		removeQueryParam("auto");
+	}
+
+
 	// ★他の処理からも使えるようにexport的に保持（任意）
 	function refreshSearch() {
 		const searchBox = document.getElementById("searchBox");
@@ -907,4 +945,8 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 	} else {
 		init();
 	}
+
+	// ★autoジャンプ（検索結果→グループ→該当スニペット）
+	autoFocusSnippetFromQuery();
+
 })();
