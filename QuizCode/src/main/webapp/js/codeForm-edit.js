@@ -72,6 +72,16 @@
 	const registerAction = "CodeFormRegisterServlet";
 	const updateAction = `${ctx}/SnippetUpdateServlet`;
 
+	// 右側（登録/プレビュー）表示の切替用
+	const rightNormal =
+		document.querySelector('[data-role="rightNormal"]') ||
+		document.querySelector('.right-normal');
+
+	const rightPreview =
+		document.querySelector('[data-role="rightPreview"]') ||
+		document.querySelector('.right-preview');
+
+
 	// ==============================
 	// 右側プレビュー（readonly）フォーカスリング除去
 	// ==============================
@@ -163,6 +173,20 @@
 		if (previewTitleNow) previewTitleNow.value = title;
 		if (previewCodeNow) previewCodeNow.value = code;
 
+		// ★編集時：右は必ず「編集前プレビュー」を表示（DOM作り直し後なので毎回取り直す）
+		const rn =
+			document.querySelector('[data-role="rightNormal"]') ||
+			document.querySelector(".right-normal");
+
+		const rp =
+			document.querySelector('[data-role="rightPreview"]') ||
+			document.querySelector(".right-preview");
+
+		// 表示はCSSに任せる。JSは後遺症( inline display )だけ消す
+		if (rn) rn.style.removeProperty("display");
+		if (rp) rp.style.removeProperty("display");
+
+
 		if (title2Now) title2Now.removeAttribute("name");
 		if (code2Now) code2Now.removeAttribute("name");
 
@@ -181,6 +205,34 @@
 			// snippet-manager 側の共通同期があるなら、最終確定させる
 			if (typeof syncCancelVisibility === "function") syncCancelVisibility();
 		}
+
+		console.log("preview now:", {
+			rn: !!document.querySelector(".right-normal"),
+			rp: !!document.querySelector(".right-preview"),
+			pt: document.getElementById("preview-title")?.value,
+			pc: (document.getElementById("preview-code")?.value || "").slice(0, 30)
+		});
+
+		// ===== DEBUG: 編集突入時の状態確認 =====
+		(function debugEditState() {
+			const rn = document.querySelector(".right-normal");
+			const rp = document.querySelector(".right-preview");
+			const pt = document.getElementById("preview-title");
+			const pc = document.getElementById("preview-code");
+
+			console.log("DEBUG STATE @ enterEditMode", {
+				isAdding: document.body.classList.contains("is-adding"),
+				isEditing: document.body.classList.contains("is-editing"),
+				rnExists: !!rn,
+				rpExists: !!rp,
+				rnDisplay: rn ? getComputedStyle(rn).display : null,
+				rpDisplay: rp ? getComputedStyle(rp).display : null,
+				previewTitle: pt ? pt.value : null,
+				previewCodeLen: pc ? pc.value.length : null
+			});
+		})();
+
+
 
 		if (typeof updateButtonStates === "function") updateButtonStates();
 		bringResizerToFront();
@@ -204,6 +256,20 @@
 
 		if (btnSubmit) btnSubmit.textContent = "登録";
 		if (btnCancel) btnCancel.hidden = true;
+
+		// ★編集終了：右は通常（登録用）に戻す（DOM作り直し後なので毎回取り直す）
+		const rn =
+			document.querySelector('[data-role="rightNormal"]') ||
+			document.querySelector(".right-normal");
+
+		const rp =
+			document.querySelector('[data-role="rightPreview"]') ||
+			document.querySelector(".right-preview");
+
+		// 表示はCSSに任せる。JSは後遺症( inline display )だけ消す
+		if (rn) rn.style.removeProperty("display");
+		if (rp) rp.style.removeProperty("display");
+
 
 		if (clearInputs) {
 			if (groupTitleInput) groupTitleInput.value = "";

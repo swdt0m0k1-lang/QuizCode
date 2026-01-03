@@ -1183,6 +1183,20 @@ function endDraftAddMode() {
 	if (pt) pt.value = "";
 	if (pc) pc.value = "";
 
+	// ★追加下書きキャンセル後：右側表示を通常に戻す（後遺症対策）
+	const rn =
+		document.querySelector('[data-role="rightNormal"]') ||
+		document.querySelector('.right-normal');
+
+	const rp =
+		document.querySelector('[data-role="rightPreview"]') ||
+		document.querySelector('.right-preview');
+
+	if (rn) rn.style.display = "flex";
+	if (rp) rp.style.display = "none";
+
+
+
 	// 送信ボタン文言を戻す（★追加保存のまま問題の修正）
 	const submitBtn =
 		document.querySelector('[data-action="submit"]') ||

@@ -205,6 +205,53 @@ body.code-form-page .right-column textarea {
 	min-height: 0;
 }
 
+/* =========================
+   右側プレビューを高さいっぱいにする
+========================= */
+
+/* 右カラムは縦積み（プレビュー表示時に伸ばす） */
+.code-form-page .right-column {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	/* 子のoverflow/heightが効く条件 */
+}
+
+/* right-preview を縦に伸ばす */
+.code-form-page .right-preview {
+	display: flex;
+	/* JSで block にしてもOK、flexに上書きされる */
+	flex-direction: column;
+	flex: 1 1 0;
+	min-height: 0;
+	gap: 6px;
+}
+
+/* textarea を残り全部使う */
+.code-form-page .right-preview textarea {
+	flex: 1 1 0;
+	min-height: 0;
+	height: auto;
+	/* 既存のheight固定があれば解除 */
+	resize: none;
+	/* 任意：不要なら消してOK */
+}
+
+.code-form-page .right-preview textarea {
+	overflow: auto;
+}
+
+.code-form-page #input-columns .code-column {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+}
+
+.code-form-page #input-columns .code-column textarea {
+	flex: 1 1 0;
+	min-height: 0;
+}
+
 
 /* ==================================================
    6) リサイザー最前面化
