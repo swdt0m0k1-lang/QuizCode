@@ -184,7 +184,7 @@ if (sess != null) {
 
 		<!-- カテゴリ一覧 -->
 		<div class="section">
-			<div class="section-title">カテゴリ</div>
+			<div class="section-title">カテゴリから登録</div>
 
 			<div class="cat-grid">
 				<%
