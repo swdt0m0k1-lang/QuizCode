@@ -138,7 +138,7 @@ if (sess != null) {
 		<!-- 上：リンク -->
 		<div class="top-links">
 			<a class="btn-like"
-				href="${pageContext.request.contextPath}/snippetList">一覧</a> <a
+				href="${pageContext.request.contextPath}/snippetList">一覧ページへ</a> <a
 				class="btn-like" href="${pageContext.request.contextPath}/codeForm">未分類で登録</a>
 		</div>
 
@@ -188,11 +188,13 @@ if (sess != null) {
 
 			<div class="cat-grid">
 				<%
+				Map<Integer, Integer> groupCountMap = (Map<Integer, Integer>) request.getAttribute("groupCountMap");
+				%>
+				<%
 				for (Category c : categories) {
 					boolean isUncategorized = (c.getId() == 1);
 					boolean isDeleted = c.isDeleted();
 					String safeTitle = HtmlEscapeUtil.escapeAndNormalize(c.getTitle());
-					Map<Integer, Integer> groupCountMap = (Map<Integer, Integer>) request.getAttribute("groupCountMap");
 					int groupCount = (groupCountMap != null) ? groupCountMap.getOrDefault(c.getId(), 0) : 0;
 				%>
 

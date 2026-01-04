@@ -9,6 +9,9 @@ public class SnippetGroup {
 	private Timestamp createdAt; // 作成日時
 	private int categoryId; //カテゴリID
 
+	public SnippetGroup() {
+	}
+
 	public SnippetGroup(int id, String title, boolean deleted, Timestamp createdAt) {
 		this.id = id;
 		this.title = title;

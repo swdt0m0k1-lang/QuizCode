@@ -3,6 +3,8 @@
 <%@ page import="java.util.Map"%>
 <%@ page import="model.CodeSnippet"%>
 <%@ page import="model.SnippetGroup"%>
+<%@ page import="model.Category"%>
+
 <%@ page import="util.HtmlEscapeUtil"%>
 
 <!DOCTYPE html>
@@ -176,13 +178,63 @@
 body.resizing-active .drag-handle {
 	cursor: grabbing;
 }
+
+/* インデックスと同じ簡易リンク見た目（codeForm側にも用意） */
+.btn-like {
+	display: inline-block;
+	padding: 8px 12px;
+	border: 1px solid #ccc;
+	border-radius: 8px;
+	text-decoration: none;
+	color: inherit;
+}
+
+.btn-like:hover {
+	background: rgba(0, 0, 0, 0.03);
+}
 </style>
 
 </head>
 
 <body class="code-form-page"
 	data-context-path="${pageContext.request.contextPath}">
+
+	<%
+	List<Category> categories = (List<Category>) request.getAttribute("categories");
+	if (categories == null)
+		categories = java.util.Collections.emptyList();
+
+	Integer selectedCategoryId = (Integer) request.getAttribute("selectedCategoryId");
+	if (selectedCategoryId == null)
+		selectedCategoryId = 0; // 念のため
+	%>
+
+
 	<div class="page">
+		<!-- =========================
+     	カテゴリバー（表示＋切替のみ／編集なし）
+     	========================= -->
+		<div class="category-bar"
+			style="padding: 12px 16px; border-bottom: 1px solid #eee; display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+			<a class="btn-like" href="${pageContext.request.contextPath}/index">インデックスへ</a>
+
+			<a class="btn-like"
+				href="${pageContext.request.contextPath}/snippetList?categoryId=<%=selectedCategoryId%>">
+				一覧ページへ </a> <span style="opacity: .7; margin-left: 8px;">カテゴリ：</span>
+
+			<%
+			for (Category c : categories) {
+			%>
+			<a class="btn-like"
+				href="${pageContext.request.contextPath}/codeForm?categoryId=<%=c.getId()%>"
+				style="<%=(c.getId()==selectedCategoryId ? "border-color:#999; font-weight:700;" : "")%>">
+				<%=HtmlEscapeUtil.escapeAndNormalize(c.getTitle())%>
+			</a>
+			<%
+			}
+			%>
+		</div>
+
 
 		<!-- =========================
          グループ1（フォーム）
@@ -192,10 +244,11 @@ body.resizing-active .drag-handle {
 				action="CodeFormRegisterServlet" method="post">
 
 				<!-- 編集状態（更新対象） -->
-				<input type="hidden" id="editMode" name="editMode" value="0">
-				<input type="hidden" id="editSnippetId" name="editSnippetId"
-					value=""> <input type="hidden" id="editGroupId"
-					name="editGroupId" value="">
+				<input type="hidden" name="categoryId"
+					value="<%=selectedCategoryId%>"> <input type="hidden"
+					id="editMode" name="editMode" value="0"> <input
+					type="hidden" id="editSnippetId" name="editSnippetId" value="">
+				<input type="hidden" id="editGroupId" name="editGroupId" value="">
 
 				<!-- グループ名 -->
 				<div class="group-title-area">

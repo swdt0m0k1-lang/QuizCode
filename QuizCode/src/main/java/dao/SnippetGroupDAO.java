@@ -214,6 +214,36 @@ public class SnippetGroupDAO {
 		return list;
 	}
 
+	public List<SnippetGroup> findByCategoryIdAll(int categoryId) throws SQLException {
+		String sql = """
+				    SELECT id, category_id, title, deleted, created_at
+				      FROM snippet_groups
+				     WHERE category_id = ?
+				     ORDER BY id
+				""";
+
+		List<SnippetGroup> list = new ArrayList<>();
+
+		try (Connection con = DbUtil.getConnection();
+				PreparedStatement ps = con.prepareStatement(sql)) {
+
+			ps.setInt(1, categoryId);
+
+			try (ResultSet rs = ps.executeQuery()) {
+				while (rs.next()) {
+					SnippetGroup g = new SnippetGroup();
+					g.setId(rs.getInt("id"));
+					g.setCategoryId(rs.getInt("category_id"));
+					g.setTitle(rs.getString("title"));
+					g.setDeleted(rs.getBoolean("deleted"));
+					g.setCreatedAt(rs.getTimestamp("created_at")); // ★モデルにあるのでセット
+					list.add(g);
+				}
+			}
+		}
+		return list;
+	}
+
 	public List<SnippetGroup> findDeletedByCategoryId(int categoryId) throws SQLException {
 		String sql = """
 				SELECT id, title, created_at, deleted, category_id
