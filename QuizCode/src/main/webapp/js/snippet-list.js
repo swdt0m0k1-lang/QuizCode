@@ -97,6 +97,205 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 	let __editingIsNew = false;
 
 	// --------------------------------------------
+	// グループ名：インライン変更（同じ行）
+	// --------------------------------------------
+	let __groupRenameOriginal = "";
+
+	function getGroupRenameEls() {
+		const txt = qs("#groupTitleText");
+		const input = qs("#groupTitleInput");
+		const btnEdit = qs("#btnGroupRename");
+		const btnSave = qs("#btnGroupRenameSave");     // ない場合もある
+		const btnCancel = qs("#btnGroupRenameCancel"); // ない場合もある
+		if (!txt || !input || !btnEdit) return null;
+
+		return { txt, input, btnEdit, btnSave, btnCancel };
+	}
+
+	function ensureGroupRenameButtons() {
+		// すでにあるならOK
+		if (qs("#btnGroupRenameSave") && qs("#btnGroupRenameCancel")) return;
+
+		const editBtn = qs("#btnGroupRename");
+		if (!editBtn) return;
+
+		const gid = editBtn.dataset.groupId || getSelectedGroupId();
+
+		const save = document.createElement("button");
+		save.id = "btnGroupRenameSave";
+		save.type = "button";
+		save.className = "btn btn--primary btn--sm";
+		save.hidden = true;
+		save.textContent = "保存";
+		if (gid) save.dataset.groupId = gid;
+
+		const cancel = document.createElement("button");
+		cancel.id = "btnGroupRenameCancel";
+		cancel.type = "button";
+		cancel.className = "btn btn--secondary btn--sm";
+		cancel.hidden = true;
+		cancel.textContent = "キャンセル";
+
+		// 「グループ名を変更」の直後に差し込む（順番：保存→キャンセル）
+		editBtn.insertAdjacentElement("afterend", cancel);
+		editBtn.insertAdjacentElement("afterend", save);
+	}
+
+
+
+	function enterGroupRename() {
+		// ★必要なら保存/キャンセル生成
+		ensureGroupRenameButtons();
+
+		// ★生成後に取り直す（btnSave/btnCancelが取れる）
+		const els = getGroupRenameEls();
+		if (!els) return;
+
+		if (els.btnEdit.disabled) return;
+
+		__groupRenameOriginal = (els.input.value ?? els.txt.textContent ?? "");
+
+		// 表示→編集へ
+		els.txt.hidden = true;
+		els.input.hidden = false;
+
+		// 「グループ名を変更」→「保存/キャンセル」
+		els.btnEdit.hidden = true;
+		if (els.btnSave) els.btnSave.hidden = false;
+		if (els.btnCancel) els.btnCancel.hidden = false;
+
+		els.input.focus();
+		els.input.select();
+
+		// ★追加ボタンを一時的に無効化（元状態を保存）
+		const addBtn = qs(".btn-add-snippet");
+		if (addBtn) {
+			addBtn.dataset.prevDisabled = addBtn.disabled ? "1" : "0";
+			addBtn.disabled = true;
+		}
+	}
+
+
+	function exitGroupRename(restore) {
+		const els = getGroupRenameEls();
+		if (!els) return;
+
+		if (restore) {
+			els.input.value = __groupRenameOriginal;
+			els.txt.textContent = __groupRenameOriginal;
+		}
+
+		// 編集→表示へ
+		els.txt.hidden = false;
+		els.input.hidden = true;
+
+		// 「グループ名を変更」だけ表示
+		els.btnEdit.hidden = false;
+
+		// ★保存/キャンセルは “hidden” ではなく DOMから消す（確実に消える）
+		qs("#btnGroupRenameSave")?.remove();
+		qs("#btnGroupRenameCancel")?.remove();
+
+		// ★追加ボタンを元の状態に戻す
+		const addBtn = qs(".btn-add-snippet");
+		if (addBtn) {
+			const prev = addBtn.dataset.prevDisabled;
+			addBtn.disabled = (prev === "1");
+			delete addBtn.dataset.prevDisabled;
+		}
+	}
+
+
+
+	function updateSidebarGroupTitle(groupId, newTitle) {
+		if (!groupId) return;
+
+		const target = String(groupId);
+
+		// sidebar: 通常カテゴリ側 or ゴミ箱側 どちらにもあるので全部走査して「groupIdが完全一致」だけ更新
+		const links = document.querySelectorAll(".sidebar a.group");
+		links.forEach(a => {
+			const href = a.getAttribute("href") || "";
+			try {
+				// 相対URLでも解析できるように base を付ける
+				const u = new URL(href, location.origin);
+				const gid = u.searchParams.get("groupId");
+				if (gid === target) {
+					const titleEl = a.querySelector(".group-title");
+					if (titleEl) titleEl.textContent = newTitle;
+				}
+			} catch {
+				// href が変でも無視
+			}
+		});
+	}
+
+	async function saveGroupRename(groupId) {
+		const els = getGroupRenameEls();
+		if (!els) return;
+		if (!groupId) return;
+
+		const ctx = getCtxPath();
+		const newTitle = (els.input.value ?? ""); // 空も許可（運用に合わせる）
+		// ★btnSave が無いケースに備える
+		if (els.btnSave) els.btnSave.disabled = true;
+
+		try {
+			const res = await postForm(ctx + "/SnippetGroupRenameServlet", {
+				groupId,
+				title: newTitle
+			});
+
+			if (!res.ok) {
+				const t = await res.text().catch(() => "");
+				alert("グループ名の更新に失敗しました: " + res.status + (t ? ("\n" + t) : ""));
+				return;
+			}
+
+			// 右側反映
+			els.txt.textContent = newTitle;
+
+			// data-selected-group-title も更新（次のUI利用のため）
+			document.body.dataset.selectedGroupTitle = newTitle;
+
+			// 左サイド反映（★完全一致で更新）
+			updateSidebarGroupTitle(groupId, newTitle);
+
+			exitGroupRename(false);
+
+		} catch (e) {
+			console.error(e);
+			alert("通信に失敗しました");
+		} finally {
+			els.btnSave.disabled = false;
+		}
+	}
+
+	function bindGroupRenameKey() {
+		const txt = qs("#groupTitleText");
+		const input = qs("#groupTitleInput");
+		const btnEdit = qs("#btnGroupRename");
+		if (!txt || !input || !btnEdit) return;
+
+		if (input.dataset.bind === "1") return;
+		input.dataset.bind = "1";
+
+		input.addEventListener("keydown", (e) => {
+			if (e.key === "Enter") {
+				e.preventDefault();
+				const els = getGroupRenameEls(); // その時点の要素を再取得
+				const gid = els?.btnEdit?.dataset?.groupId || els?.btnSave?.dataset?.groupId || getSelectedGroupId();
+				saveGroupRename(gid);
+			}
+			if (e.key === "Escape") {
+				e.preventDefault();
+				exitGroupRename(true);
+			}
+		});
+	}
+
+
+	// --------------------------------------------
 	// 検索（サーバ検索へ遷移 / 解除）
 	// - allModeでも動かす（遷移だけなら安全）
 	// --------------------------------------------
@@ -300,6 +499,7 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 
 		for (const c of cards) wrap.appendChild(c);
 	}
+
 	// --------------------------------------------
 	// 表示トグル（カード内）
 	// --------------------------------------------
@@ -477,19 +677,17 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 	// 追加（保存時にINSERTする）
 	// --------------------------------------------
 	function bumpSnippetCount(delta) {
-		const titleSpan = qs(".section-title span");
-		if (!titleSpan) return;
+		// ★新UI: badge(#groupCountBadge) を更新する
+		const badge = document.getElementById("groupCountBadge");
+		if (!badge) return;
 
-		const txt = titleSpan.textContent || "";
-		const m = txt.match(/\((\d+)\)\s*$/);
-		if (!m) return;
+		const cur = parseInt((badge.textContent || "0").trim(), 10);
+		const safeCur = Number.isNaN(cur) ? 0 : cur;
+		const next = Math.max(0, safeCur + delta);
 
-		const n = parseInt(m[1], 10);
-		if (Number.isNaN(n)) return;
-
-		const next = Math.max(0, n + delta);
-		titleSpan.textContent = txt.replace(/\(\d+\)\s*$/, `(${next})`);
+		badge.textContent = String(next);
 	}
+
 
 	function removeEmptyMessageCardIfExists() {
 		const cards = qs(".cards");
@@ -903,6 +1101,21 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 	async function onDocumentClick(e) {
 		const stop = () => { e.preventDefault(); e.stopPropagation(); };
 
+		// --- グループ名変更（同じ行） ---
+		const renameBtn = e.target.closest("#btnGroupRename");
+		if (renameBtn) { stop(); enterGroupRename(); return; }
+
+		const renameSaveBtn = e.target.closest("#btnGroupRenameSave");
+		if (renameSaveBtn) {
+			stop();
+			const gid = renameSaveBtn.dataset.groupId || getSelectedGroupId();
+			return Promise.resolve(saveGroupRename(gid)).catch(console.error);
+		}
+
+		const renameCancelBtn = e.target.closest("#btnGroupRenameCancel");
+		if (renameCancelBtn) { stop(); exitGroupRename(true); return; }
+
+		// --- スニペット操作 ---
 		const addBtn = e.target.closest('[data-action="addSnippet"], .btn-add-snippet');
 		if (addBtn) { stop(); return Promise.resolve(handleSnippetAdd(addBtn)).catch(console.error); }
 
@@ -939,6 +1152,9 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 
 		// 検索は allMode でも使う（遷移だけ）
 		initSearchFeature();
+
+		// グループ名変更の Enter/Esc（存在しない画面ではno-op）
+		bindGroupRenameKey();
 
 		// ★全体表モードは「表はサーバ表示のみ」なので、ここで終了
 		if (isAllMode()) return;

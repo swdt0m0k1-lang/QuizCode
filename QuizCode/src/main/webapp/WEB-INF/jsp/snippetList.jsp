@@ -58,10 +58,11 @@ if (snippetCountByGroup == null)
 <title>コードスニペット一覧</title>
 
 <script defer
-	src="${pageContext.request.contextPath}/js/snippet-list.js?v=20260103_1"></script>
+	src="${pageContext.request.contextPath}/js/snippet-list.js?v=20260104_1"></script>
+
 
 <link rel="stylesheet"
-	href="${pageContext.request.contextPath}/css/snippet-list.css?v=20260103_1">
+	href="${pageContext.request.contextPath}/css/snippet-list.css?v=20260103_2">
 <link rel="stylesheet"
 	href="${pageContext.request.contextPath}/css/layout-all.css">
 <link rel="stylesheet"
@@ -391,8 +392,17 @@ if (snippetCountByGroup == null)
 							if (allMode) {
 							%> 全体表 <%
 							} else if (selectedGroup != null) {
-							%> <%=HtmlEscapeUtil.escapeAndNormalize(selectedGroup.getTitle())%>
-								(<%=(snippets == null ? 0 : snippets.size())%>) <%
+							%> <!-- グループ名（表示） --> <span id="groupTitleText"><%=HtmlEscapeUtil.escapeAndNormalize(selectedGroup.getTitle())%></span>
+
+								<!-- グループ名（編集） --> <input id="groupTitleInput" type="text"
+								value="<%=HtmlEscapeUtil.escapeAndNormalize(selectedGroup.getTitle())%>"
+								hidden="hidden" /> <!-- 件数（常に表示） --> <span class="badge"
+								id="groupCountBadge"><%=(snippets == null ? 0 : snippets.size())%></span>
+
+								<!-- 通常時ボタン -->
+								<button id="btnGroupRename" class="btn btn--secondary btn--sm"
+									type="button" data-group-id="<%=selectedGroup.getId()%>"
+									<%=(trashMode ? "disabled" : "")%>>グループ名を変更</button> <%
  } else {
  %> グループ未選択 <%
  }
@@ -405,6 +415,7 @@ if (snippetCountByGroup == null)
 								<%=((allMode || searchMode || selectedGroup == null || trashMode) ? "disabled" : "")%>>
 								コードを追加</button>
 						</div>
+
 
 						<div class="section-sub">
 							<%
@@ -544,10 +555,8 @@ if (snippetCountByGroup == null)
 							<%
 							} else {
 							for (model.SnippetSearchRow r : searchResults) {
-								String jumpUrl = request.getContextPath()
-								+ "/snippetList?groupId=" + r.getGroupId()
-								+ "&includeDeleted=" + (includeDeleted ? "1" : "0")
-								+ "&auto=" + r.getSnippetId();
+								String jumpUrl = request.getContextPath() + "/snippetList?groupId=" + r.getGroupId() + "&includeDeleted="
+								+ (includeDeleted ? "1" : "0") + "&auto=" + r.getSnippetId();
 							%>
 							<div class="card <%=(r.isDeleted() ? "is-deleted" : "")%>"
 								data-snippet-id="<%=r.getSnippetId()%>">

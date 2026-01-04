@@ -301,6 +301,15 @@ body.snippet-list-page {
 	margin: 0 2px;
 }
 
+/* グループ名インライン編集 */
+#groupTitleInput {
+	width: min(420px, 45vw);
+	margin: 0 8px;
+	padding: 6px 10px;
+	border-radius: 10px;
+	border: 1px solid rgba(0, 0, 0, .2);
+}
+
 /* ==================================================
    7) 削除済み表示トグル（リンク）
 ================================================== */
