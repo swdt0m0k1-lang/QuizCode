@@ -1,3 +1,4 @@
+// ファイル名: dao/CategoryDAO.java
 package dao;
 
 import java.sql.Connection;
@@ -10,9 +11,22 @@ import java.util.List;
 import model.Category;
 import util.DbUtil;
 
+/**
+ * CategoryDAO
+ *
+ * - categories テーブル操作
+ * - 「削除フラグ(deleted)」前提で active / all を使い分け
+ * - 変更系は RuntimeException で包んでいる（呼び出し側を簡単にする方針）
+ *
+ * ※要望: ロジックは変えず「扱いやすい並び」に整理＋コメント追加
+ */
 public class CategoryDAO {
 
-	/** 削除されていないカテゴリを表示順で取得 */
+	// ==================================================
+	// 1) 取得系（Read）
+	// ==================================================
+
+	/** 削除されていないカテゴリを表示順で取得（= active だけ） */
 	public List<Category> findAllActive() throws SQLException {
 		String sql = """
 					SELECT id, title, sort_order, deleted, created_at, updated_at
@@ -34,7 +48,7 @@ public class CategoryDAO {
 		return list;
 	}
 
-	/** ID指定で取得 */
+	/** ID指定でカテゴリ1件取得（deleted問わず） */
 	public Category findById(int id) throws SQLException {
 		String sql = """
 					SELECT id, title, sort_order, deleted, created_at, updated_at
@@ -56,28 +70,43 @@ public class CategoryDAO {
 		return null;
 	}
 
-	/** ★未分類のIDを取得（無ければ例外） */
-	public int findUncategorizedId() throws SQLException {
+	/** 全カテゴリ（deleted含む）を表示順で取得 */
+	public List<Category> findAllOrderBySort() {
 		String sql = """
-					SELECT id
+					SELECT id, title, sort_order, deleted, created_at, updated_at
 					  FROM categories
-					 WHERE deleted = FALSE
-					   AND title = '未分類'
-					 ORDER BY id
-					 LIMIT 1
+					 ORDER BY sort_order, id
 				""";
+
+		List<Category> list = new ArrayList<>();
 
 		try (Connection con = DbUtil.getConnection();
 				PreparedStatement ps = con.prepareStatement(sql);
 				ResultSet rs = ps.executeQuery()) {
 
-			if (rs.next()) {
-				return rs.getInt("id");
+			while (rs.next()) {
+				// mapRow に統一しても良いが、現状の「逐次set」も残す（要望: 削除しない）
+				Category c = new Category();
+				c.setId(rs.getInt("id"));
+				c.setTitle(rs.getString("title"));
+				c.setSortOrder(rs.getInt("sort_order"));
+				c.setDeleted(rs.getBoolean("deleted"));
+				c.setCreatedAt(rs.getTimestamp("created_at"));
+				c.setUpdatedAt(rs.getTimestamp("updated_at"));
+				list.add(c);
 			}
+
+			return list;
+
+		} catch (SQLException e) {
+			throw new RuntimeException(e);
 		}
-		throw new SQLException("未分類カテゴリが見つかりません（CATEGORIESに '未分類' を作成してください）");
 	}
 
+	/**
+	 * 削除されていないカテゴリを表示順で取得（activeのみ）
+	 * ※ findAllActive と実質同じ用途。返り値/例外方針が違うだけ。
+	 */
 	public List<Category> findAllNotDeletedOrderBySort() {
 		String sql = """
 					SELECT id, title, sort_order, deleted, created_at, updated_at
@@ -109,64 +138,63 @@ public class CategoryDAO {
 		return list;
 	}
 
-	public void updateTitle(int id, String title) {
-
+	/** ★未分類カテゴリのIDを取得（無ければ例外） */
+	public int findUncategorizedId() throws SQLException {
 		String sql = """
-					UPDATE categories
-					   SET title = ?,
-					       updated_at = CURRENT_TIMESTAMP
-					 WHERE id = ?
+					SELECT id
+					  FROM categories
+					 WHERE deleted = FALSE
+					   AND title = '未分類'
+					 ORDER BY id
+					 LIMIT 1
 				""";
-
-		try (Connection con = DbUtil.getConnection();
-				PreparedStatement ps = con.prepareStatement(sql)) {
-
-			ps.setString(1, title);
-			ps.setInt(2, id);
-			ps.executeUpdate();
-
-		} catch (SQLException e) {
-			throw new RuntimeException(e);
-		}
-	}
-
-	public int getNextSortOrder(int step) {
-		String sql = "SELECT COALESCE(MAX(sort_order), 0) AS max_so FROM categories WHERE deleted = FALSE";
 
 		try (Connection con = DbUtil.getConnection();
 				PreparedStatement ps = con.prepareStatement(sql);
 				ResultSet rs = ps.executeQuery()) {
 
-			int max = 0;
-			if (rs.next())
-				max = rs.getInt("max_so");
-			return max + step;
-
-		} catch (SQLException e) {
-			throw new RuntimeException(e);
+			if (rs.next()) {
+				return rs.getInt("id");
+			}
 		}
+		throw new SQLException("未分類カテゴリが見つかりません（CATEGORIESに '未分類' を作成してください）");
 	}
 
-	public void insert(String title, int sortOrder) {
+	/**
+	 * 指定カテゴリに紐づく「未削除グループ数」を返す
+	 * （カテゴリ削除/復元時の制御やUI表示で利用）
+	 */
+	public int countGroupsByCategoryId(int categoryId) {
 		String sql = """
-					INSERT INTO categories (title, sort_order, deleted, created_at, updated_at)
-					VALUES (?, ?, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+					SELECT COUNT(*)
+					  FROM snippet_groups
+					 WHERE category_id = ?
+					   AND deleted = FALSE
 				""";
 
 		try (Connection con = DbUtil.getConnection();
 				PreparedStatement ps = con.prepareStatement(sql)) {
 
-			ps.setString(1, title);
-			ps.setInt(2, sortOrder);
-			ps.executeUpdate();
+			ps.setInt(1, categoryId);
+
+			try (ResultSet rs = ps.executeQuery()) {
+				if (rs.next()) {
+					return rs.getInt(1);
+				}
+				return 0;
+			}
 
 		} catch (SQLException e) {
 			throw new RuntimeException(e);
 		}
 	}
 
-	public boolean existsByTitleNotDeleted(String title) {
+	// ==================================================
+	// 2) 存在チェック系（Read: utility）
+	// ==================================================
 
+	/** title が（deleted=FALSE の範囲で）存在するか（大小文字は無視） */
+	public boolean existsByTitleNotDeleted(String title) {
 		String sql = """
 					SELECT 1
 					  FROM categories
@@ -188,8 +216,8 @@ public class CategoryDAO {
 		}
 	}
 
+	/** title が（deleted=FALSE の範囲で）存在するか（ただし指定IDは除外、大小文字は無視） */
 	public boolean existsByTitleNotDeletedExceptId(String title, int excludeId) {
-
 		String sql = """
 					SELECT 1
 					  FROM categories
@@ -214,8 +242,11 @@ public class CategoryDAO {
 		}
 	}
 
+	/**
+	 * title を大小文字無視で検索し、実在する「DB上の正式タイトル」を返す
+	 * - 見つからなければ null
+	 */
 	public String findExistingTitleNotDeleted(String title) {
-
 		String sql = """
 					SELECT title
 					  FROM categories
@@ -241,6 +272,80 @@ public class CategoryDAO {
 		}
 	}
 
+	// ==================================================
+	// 3) 更新・登録系（Write）
+	// ==================================================
+
+	/** カテゴリ名を更新 */
+	public void updateTitle(int id, String title) {
+		String sql = """
+					UPDATE categories
+					   SET title = ?,
+					       updated_at = CURRENT_TIMESTAMP
+					 WHERE id = ?
+				""";
+
+		try (Connection con = DbUtil.getConnection();
+				PreparedStatement ps = con.prepareStatement(sql)) {
+
+			ps.setString(1, title);
+			ps.setInt(2, id);
+			ps.executeUpdate();
+
+		} catch (SQLException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	/**
+	 * sort_order の次の値を返す
+	 * - step を足す設計（例: 10刻みなど）
+	 */
+	public int getNextSortOrder(int step) {
+		String sql = "SELECT COALESCE(MAX(sort_order), 0) AS max_so FROM categories WHERE deleted = FALSE";
+
+		try (Connection con = DbUtil.getConnection();
+				PreparedStatement ps = con.prepareStatement(sql);
+				ResultSet rs = ps.executeQuery()) {
+
+			int max = 0;
+			if (rs.next())
+				max = rs.getInt("max_so");
+			return max + step;
+
+		} catch (SQLException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	/** カテゴリを新規作成 */
+	public void insert(String title, int sortOrder) {
+		String sql = """
+					INSERT INTO categories (title, sort_order, deleted, created_at, updated_at)
+					VALUES (?, ?, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""";
+
+		try (Connection con = DbUtil.getConnection();
+				PreparedStatement ps = con.prepareStatement(sql)) {
+
+			ps.setString(1, title);
+			ps.setInt(2, sortOrder);
+			ps.executeUpdate();
+
+		} catch (SQLException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	// ==================================================
+	// 4) トランザクション系（Write: categoryとgroupsを一括で動かす）
+	// ==================================================
+
+	/**
+	 * カテゴリを論理削除し、配下グループを「未分類」へ移動する
+	 * - old_category_id が null の時だけ元カテゴリを保存（復元用）
+	 * - 戻り値: 移動したグループ件数
+	 */
 	public int softDeleteAndMoveGroupsToUncategorized(int categoryId, int uncategorizedId) {
 		if (categoryId == uncategorizedId)
 			return 0;
@@ -292,6 +397,11 @@ public class CategoryDAO {
 		}
 	}
 
+	/**
+	 * カテゴリを復元し、未分類へ移していたグループを元カテゴリへ戻す
+	 * - 条件: old_category_id = categoryId かつ category_id = uncategorizedId のものだけ戻す
+	 * - 戻り値: 戻したグループ件数
+	 */
 	public int restoreCategoryAndMoveGroupsBack(int categoryId, int uncategorizedId) {
 
 		String restoreCategorySql = """
@@ -339,64 +449,11 @@ public class CategoryDAO {
 		}
 	}
 
-	public List<Category> findAllOrderBySort() {
-		String sql = """
-					SELECT id, title, sort_order, deleted, created_at, updated_at
-					  FROM categories
-					 ORDER BY sort_order, id
-				""";
+	// ==================================================
+	// 5) 共通処理
+	// ==================================================
 
-		List<Category> list = new java.util.ArrayList<>();
-
-		try (Connection con = DbUtil.getConnection();
-				PreparedStatement ps = con.prepareStatement(sql);
-				ResultSet rs = ps.executeQuery()) {
-
-			while (rs.next()) {
-				Category c = new Category();
-				c.setId(rs.getInt("id"));
-				c.setTitle(rs.getString("title"));
-				c.setSortOrder(rs.getInt("sort_order"));
-				c.setDeleted(rs.getBoolean("deleted"));
-				c.setCreatedAt(rs.getTimestamp("created_at"));
-				c.setUpdatedAt(rs.getTimestamp("updated_at"));
-				list.add(c);
-			}
-
-			return list;
-
-		} catch (SQLException e) {
-			throw new RuntimeException(e);
-		}
-	}
-
-	public int countGroupsByCategoryId(int categoryId) {
-
-		String sql = """
-					SELECT COUNT(*)
-					  FROM snippet_groups
-					 WHERE category_id = ?
-					   AND deleted = FALSE
-				""";
-
-		try (Connection con = DbUtil.getConnection();
-				PreparedStatement ps = con.prepareStatement(sql)) {
-
-			ps.setInt(1, categoryId);
-
-			try (ResultSet rs = ps.executeQuery()) {
-				if (rs.next()) {
-					return rs.getInt(1);
-				}
-				return 0;
-			}
-
-		} catch (SQLException e) {
-			throw new RuntimeException(e);
-		}
-	}
-
-	/** 共通マッピング */
+	/** ResultSet → Category の共通マッピング（列は select に揃える前提） */
 	private Category mapRow(ResultSet rs) throws SQLException {
 		return new Category(
 				rs.getInt("id"),
@@ -406,4 +463,24 @@ public class CategoryDAO {
 				rs.getTimestamp("created_at"),
 				rs.getTimestamp("updated_at"));
 	}
+
+	// ==================================================
+	// スリム化の余地（コメントだけ・削除/変更はしない）
+	// ==================================================
+	/*
+	 * [スリム化候補]
+	 * 1) findAllActive と findAllNotDeletedOrderBySort はSQLが同じなので統合可能。
+	 *    - 方針として「throws SQLException 版」と「RuntimeException 版」を分けたいなら、
+	 *      内部メソッド private List<Category> findAllNotDeletedInternal() を作って両方から呼ぶのが綺麗。
+	 *
+	 * 2) findAllNotDeletedOrderBySort / findAllOrderBySort の「逐次set」は mapRow に寄せられる。
+	 *    - いまは created_at/updated_at をセットしたりしなかったりしてるので、
+	 *      モデルの要件が固まったら統一すると読みやすい。
+	 *
+	 * 3) 例外方針が混在（SQLException を投げるメソッドと RuntimeException に包むメソッド）。
+	 *    - DAO全体で統一すると、呼び出し側(Servlet)の try/catch が簡潔になる。
+	 *
+	 * 4) LOWER(title)=LOWER(?) はDBによってはインデックスが効きづらい。
+	 *    - 将来的に件数が増えるなら「正規化列(title_lower)」やDBの照合順序で対応する余地あり。
+	 */
 }
