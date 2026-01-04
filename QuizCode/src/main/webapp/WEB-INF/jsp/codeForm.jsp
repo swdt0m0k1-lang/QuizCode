@@ -212,28 +212,34 @@ body.resizing-active .drag-handle {
 
 	<div class="page">
 		<!-- =========================
-     	カテゴリバー（表示＋切替のみ／編集なし）
-     	========================= -->
+     カテゴリバー（選択式）
+     ========================= -->
 		<div class="category-bar"
 			style="padding: 12px 16px; border-bottom: 1px solid #eee; display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
-			<a class="btn-like" href="${pageContext.request.contextPath}/index">インデックスへ</a>
+
+			<a class="btn-like" href="${pageContext.request.contextPath}/index">トップページへ</a>
 
 			<a class="btn-like"
 				href="${pageContext.request.contextPath}/snippetList?categoryId=<%=selectedCategoryId%>">
-				一覧ページへ </a> <span style="opacity: .7; margin-left: 8px;">カテゴリ：</span>
+				一覧ページへ </a> <span style="opacity: .7; margin-left: 8px;">カテゴリ：</span> <select
+				class="cat-select" id="cat-select"
+				style="padding: 8px 10px; border: 1px solid #ccc; border-radius: 8px; min-width: 220px;"
+				onchange="if(this.value) location.href=this.value;">
+				<%
+				for (Category c : categories) {
+				%>
+				<option
+					value="${pageContext.request.contextPath}/codeForm?categoryId=<%=c.getId()%>"
+					<%= (c.getId()==selectedCategoryId ? "selected" : "") %>>
+					<%=HtmlEscapeUtil.escapeAndNormalize(c.getTitle())%>
+				</option>
+				<%
+				}
+				%>
+			</select>
 
-			<%
-			for (Category c : categories) {
-			%>
-			<a class="btn-like"
-				href="${pageContext.request.contextPath}/codeForm?categoryId=<%=c.getId()%>"
-				style="<%=(c.getId()==selectedCategoryId ? "border-color:#999; font-weight:700;" : "")%>">
-				<%=HtmlEscapeUtil.escapeAndNormalize(c.getTitle())%>
-			</a>
-			<%
-			}
-			%>
 		</div>
+
 
 
 		<!-- =========================
@@ -341,9 +347,11 @@ body.resizing-active .drag-handle {
 				<!-- 左側：グループ情報 -->
 				<div class="group1-info group1-info--stack"
 					data-role="groupPickerInfo">
-					<a href="snippetList">一覧ページへ</a> <label for="group-picker">登録されたグループ:</label>
-					<input type="number" id="group-picker" data-role="groupPicker"
-						min="1" placeholder="ID入力またはホイールで選択">
+					<a
+						href="${pageContext.request.contextPath}/snippetList?categoryId=<%=selectedCategoryId%>">一覧ページへ</a>
+					<label for="group-picker">登録されたグループ:</label> <input type="number"
+						id="group-picker" data-role="groupPicker" min="1"
+						placeholder="ID入力またはホイールで選択">
 
 					<div id="hint" data-role="groupPickerHint">
 						入力が空のとき、ホイールで<br> グループIDを選択できます

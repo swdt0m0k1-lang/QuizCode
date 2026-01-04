@@ -84,6 +84,30 @@ public class SnippetGroupDAO {
 		return insertGroup(title);
 	}
 
+	public int insertAndGetId(String title, int categoryId) throws SQLException {
+
+		String sql = """
+					INSERT INTO snippet_groups (title, category_id, deleted, created_at)
+					VALUES (?, ?, FALSE, CURRENT_TIMESTAMP)
+				""";
+
+		try (Connection con = DbUtil.getConnection();
+				PreparedStatement ps = con.prepareStatement(sql, java.sql.Statement.RETURN_GENERATED_KEYS)) {
+
+			ps.setString(1, title);
+			ps.setInt(2, categoryId);
+			ps.executeUpdate();
+
+			try (ResultSet rs = ps.getGeneratedKeys()) {
+				if (rs.next()) {
+					return rs.getInt(1);
+				}
+			}
+		}
+
+		throw new SQLException("グループIDの採番取得に失敗しました");
+	}
+
 	/* =========================
 	 * ★追加：存在チェック
 	 * ========================= */

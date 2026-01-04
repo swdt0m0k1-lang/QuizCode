@@ -10,9 +10,23 @@
 const MAX_COLUMNS = 6;
 const MIN_COLUMN_WIDTH = 30;
 
-const STORAGE_GROUP_KEY = "codeForm.selectedGroupId";
+// ★カテゴリ別にするため「ベース名」に変更（キー本体は getStorageKey で生成）
+const STORAGE_GROUP_KEY_BASE = "codeForm.selectedGroupId";
 const STORAGE_TOGGLE_KEY = "codeForm.deletedToggleMode"; // "showDeleted" / "hideDeleted"
 const STORAGE_AUTO_EDIT_SNIPPET_KEY = "codeForm.autoEditSnippetId";
+
+function getSelectedCategoryId() {
+	// JSPで <input type="hidden" name="categoryId" ...> を入れている前提
+	const el = document.querySelector('input[name="categoryId"]');
+	const v = el?.value?.trim();
+	const n = parseInt(v || "0", 10);
+	return Number.isFinite(n) ? n : 0;
+}
+
+function getStorageGroupKey() {
+	const cid = getSelectedCategoryId();
+	return `${STORAGE_GROUP_KEY_BASE}:${cid}`;
+}
 
 
 // ===============================
@@ -340,8 +354,8 @@ function initSnippetGroups() {
 	const groups = Array.from(document.querySelectorAll('.snippet-group'));
 	if (!groups.length) return;
 
-	//const maxGroups = groups.length;
-	//let index = 0;
+	// ★ここ重要：index が無いと落ちるので必ず宣言
+	let index = 0;
 
 	const picker =
 		document.querySelector('[data-role="groupPicker"]') ||
@@ -370,7 +384,6 @@ function initSnippetGroups() {
 	}
 
 	function showGroup(i) {
-		// hideDeleted 等で i が隠れてたら救済
 		index = i;
 		normalizeIndexIfHidden();
 
@@ -379,8 +392,8 @@ function initSnippetGroups() {
 		const groupId = groups[index].dataset.id;
 		display.textContent = '選択中: ' + groupId;
 
-		// ★選択を保存（F5 / 削除 / 復元後に戻す用）
-		localStorage.setItem(STORAGE_GROUP_KEY, String(groupId));
+		// ★カテゴリ別キーで保存（カテゴリ切替のズレを防ぐ）
+		localStorage.setItem(getStorageGroupKey(), String(groupId));
 
 		const isTrash = (groups[index].dataset.deleted === "true");
 		applyTrashMode(isTrash);
@@ -422,20 +435,19 @@ function initSnippetGroups() {
 	picker.addEventListener('blur', updateDisplay);
 
 	// =========================
-	// ★初期表示ロジック
-	// - 初期アクセス(navigate)は必ず先頭(=1)
-	// - reload(F5 / location.reload) のときだけ前回選択を復元
+	// 初期表示ロジック
+	// - reload(F5) のときだけ前回選択を復元（カテゴリ別）
 	// =========================
 	const navType = getNavType();
 
 	if (navType === "reload") {
-		const savedId = localStorage.getItem(STORAGE_GROUP_KEY);
+		const savedId = localStorage.getItem(getStorageGroupKey());
 		if (savedId) {
 			const savedIndex = groups.findIndex(g => String(g.dataset.id) === String(savedId));
 			if (savedIndex >= 0) index = savedIndex;
 		}
 	} else {
-		index = 0; // 初回は必ず1から
+		index = 0; // 初回は先頭
 	}
 
 	normalizeIndexIfHidden();
@@ -579,11 +591,9 @@ async function restoreSelectedGroupAll() {
 	location.reload();
 }
 
+
 // ===============================
 // ★追加/編集に入る前に：上フォームを必ず「2カラム固定」に戻す
-// - 左：#edit-title を含む .code-column
-// - 右：.right-column（JSPで用意済）
-// - resizer は 1本だけ残す
 // ===============================
 function normalizeInputColumnsToTwoForCodeForm() {
 	const columns = document.getElementById("input-columns");
@@ -595,7 +605,6 @@ function normalizeInputColumnsToTwoForCodeForm() {
 	const right = columns.querySelector(".right-column");
 	if (!right) return;
 
-	// resizer は1本だけにする（なければ作る）
 	let resizer = columns.querySelector(".column-resizer");
 	if (!resizer) {
 		resizer = document.createElement("div");
@@ -603,19 +612,16 @@ function normalizeInputColumnsToTwoForCodeForm() {
 		columns.insertBefore(resizer, right);
 	}
 
-	// 余計な resizer を消す
 	columns.querySelectorAll(".column-resizer").forEach((r, idx) => {
 		if (idx === 0) return;
 		r.remove();
 	});
 
-	// 余計な .code-column を消す（left/right以外）
 	Array.from(columns.querySelectorAll(":scope > .code-column")).forEach((col) => {
 		if (col === left || col === right) return;
 		col.remove();
 	});
 
-	// 並び順を強制：left -> resizer -> right
 	if (columns.firstElementChild !== left) {
 		columns.insertBefore(left, columns.firstElementChild);
 	}
@@ -626,23 +632,18 @@ function normalizeInputColumnsToTwoForCodeForm() {
 		columns.insertBefore(resizer, right);
 	}
 
-	// 幅を素直に戻す
 	left.style.flex = "1 1 0";
 	right.style.flex = "1 1 0";
 
-	// resizer のイベント再付与
 	if (typeof initColumnResizers === "function") initColumnResizers(columns);
 }
 
 
 // ===============================
 // ★追加：codeForm 内「グループに1件追加」の下書き状態
-// - 追加ボタンではDBに触らない
-// - 上の「登録(submit)」を押した時だけ SnippetAddServlet へPOSTしてINSERT
-// - キャンセルで下書きを破棄（DB未登録なので取り消し不要）
 // ===============================
-let __pendingAddGroupId = "";   // 追加先グループID（下書き中のみ）
-let __pendingAddMode = false;   // trueの時は submit を横取りして insert
+let __pendingAddGroupId = "";
+let __pendingAddMode = false;
 
 
 // ===============================
@@ -666,11 +667,8 @@ function getActiveGroupTitle() {
 function startDraftAddToGroup(groupId) {
 	if (document.body.classList.contains("is-trash")) return;
 
-	// ★追加開始は「必ず2カラム」へ戻してから（編集と同じスタート地点）
 	normalizeInputColumnsToTwoForCodeForm();
 
-
-	// ★上限チェック（表示上の列数）
 	const current = getGroupSnippetCount(groupId);
 	if (current >= MAX_COLUMNS) {
 		alert(`このグループは最大 ${MAX_COLUMNS} 件までです（現在 ${current} 件）`);
@@ -680,11 +678,9 @@ function startDraftAddToGroup(groupId) {
 	__pendingAddGroupId = String(groupId);
 	__pendingAddMode = true;
 
-	// 上フォームへ誘導
 	const topPane = document.querySelector('[data-role="topPane"]') || document.querySelector(".group1");
 	topPane?.scrollIntoView({ behavior: "smooth", block: "start" });
 
-	// hidden（あれば流用）
 	const editMode = document.getElementById("editMode");
 	const editSnippetId = document.getElementById("editSnippetId");
 	const editGroupId = document.getElementById("editGroupId");
@@ -693,7 +689,6 @@ function startDraftAddToGroup(groupId) {
 	if (editSnippetId) editSnippetId.value = "";
 	if (editGroupId) editGroupId.value = String(groupId);
 
-	// グループ名は固定（既存グループへ追加）
 	const groupTitleInput = document.getElementById("edit-group-title");
 	if (groupTitleInput) {
 		groupTitleInput.value = getActiveGroupTitle() || groupTitleInput.value || "";
@@ -701,7 +696,6 @@ function startDraftAddToGroup(groupId) {
 		groupTitleInput.required = false;
 	}
 
-	// 入力は空で開始（空文字でもOK）
 	const t1 = document.querySelector('[data-role="editTitle"]') || document.getElementById("edit-title");
 	const c1 = document.querySelector('[data-role="editCode"]') || document.getElementById("edit-code");
 	if (t1) t1.value = "";
@@ -712,25 +706,20 @@ function startDraftAddToGroup(groupId) {
 	if (t2) t2.value = "";
 	if (c2) c2.value = "";
 
-	// ★追加は right-normal を表示 / right-preview は隠す（状態固定）
 	const rn = document.querySelector('[data-role="rightNormal"]') || document.querySelector(".right-normal");
 	const rp = document.querySelector('[data-role="rightPreview"]') || document.querySelector(".right-preview");
 	if (rn) rn.style.display = "flex";
 	if (rp) rp.style.display = "none";
 
-
-
-	// ★追加中は「右側」を編集不可＆送信対象外にする
 	if (t2) {
 		t2.readOnly = true;
-		t2.removeAttribute("name"); // ★送信対象から外す
+		t2.removeAttribute("name");
 	}
 	if (c2) {
 		c2.readOnly = true;
 		c2.removeAttribute("name");
 	}
 
-	// キャンセル表示
 	const cancelBtn =
 		document.querySelector('[data-action="cancelEdit"]') ||
 		document.getElementById("btn-cancel-edit");
@@ -740,11 +729,9 @@ function startDraftAddToGroup(groupId) {
 		cancelBtn.style.display = "";
 	}
 
-	// ★追加下書きは editing ではなく adding
 	document.body.classList.add("is-adding");
 	document.body.classList.remove("is-editing");
 
-	// ★ボタン文言も分かりやすく（任意）
 	const submitBtn =
 		document.querySelector('[data-action="submit"]') ||
 		document.getElementById("btn-submit");
@@ -753,8 +740,6 @@ function startDraftAddToGroup(groupId) {
 	syncCancelVisibility();
 }
 
-
-// 呼び出し側を壊さないため関数名は維持
 async function addSnippetAndEdit(groupId) {
 	startDraftAddToGroup(groupId);
 }
@@ -797,7 +782,7 @@ document.addEventListener("click", (e) => {
 		return;
 	}
 
-	// ★追加：編集（橋渡し）
+	// ---- 編集 ----
 	const isEditSnippet = !!e.target.closest(".btn-edit-snippet");
 	if (action === "editSnippet" || isEditSnippet) {
 		if (document.body.classList.contains("is-trash")) return;
@@ -813,7 +798,6 @@ document.addEventListener("click", (e) => {
 
 		if (!col) return;
 
-		// 余計な表示（deletedラベル等）を除外して文字だけ取る
 		const getTextExcluding = (rootEl, excludeSelector) => {
 			if (!rootEl) return "";
 			const clone = rootEl.cloneNode(true);
@@ -835,26 +819,23 @@ document.addEventListener("click", (e) => {
 			code
 		};
 
-		// ★ここが橋渡し：編集の実装は codeForm-edit.js に任せる
 		document.dispatchEvent(new CustomEvent("codeform:enterEdit", { detail: payload }));
 		return;
 	}
 
-	// ---- snippet 操作 ----
+	// ---- 追加 ----
 	if (action === "addSnippet") {
 		e.preventDefault();
 		e.stopPropagation();
 
 		if (document.body.classList.contains("is-trash")) return;
 
-		// ★「押したボタン」そのものを確実に取る
 		const addBtn = e.target.closest('[data-action="addSnippet"]');
 
 		const column =
 			addBtn?.closest('[data-role="snippetColumn"]') ||
 			addBtn?.closest(".code-column");
 
-		// ★ボタンの data-group-id を最優先
 		const groupId =
 			addBtn?.dataset?.groupId ||
 			column?.dataset?.groupId;
@@ -867,9 +848,6 @@ document.addEventListener("click", (e) => {
 		Promise.resolve(addSnippetAndEdit(groupId)).catch(console.error);
 		return;
 	}
-
-
-
 
 	// ---- 上部入力の列操作 ----
 	if (action === "addColumn") {
@@ -996,12 +974,10 @@ function initDeletedToggle() {
 	const container = document.getElementById('group-container');
 	if (!container) return;
 
-	// ★保存済み状態を復元（ゴミ箱中は強制 showDeleted）
 	const saved = localStorage.getItem(STORAGE_TOGGLE_KEY);
 	btn.dataset.mode = saved || btn.dataset.mode || 'showDeleted';
 
 	const apply = () => {
-		// ゴミ箱モード中は強制 showDeleted（保存もしない）
 		if (document.body.classList.contains("is-trash")) {
 			btn.dataset.mode = 'showDeleted';
 		}
@@ -1025,14 +1001,12 @@ function initDeletedToggle() {
 
 		btn.textContent = hideDeleted ? '削除済スニペットを表示' : '削除済スニペットを隠す';
 
-		// ★通常時のみ保存
 		if (!document.body.classList.contains("is-trash")) {
 			localStorage.setItem(STORAGE_TOGGLE_KEY, btn.dataset.mode);
 		}
 	};
 
 	btn.addEventListener('click', () => {
-		// ゴミ箱中はトグルさせない（迷わせない）
 		if (document.body.classList.contains("is-trash")) {
 			btn.dataset.mode = 'showDeleted';
 			apply();
@@ -1088,25 +1062,12 @@ async function saveSnippetOrder(groupId, ids) {
 // ===============================
 // キャンセル表示同期（共通）
 // ===============================
-function getCancelButton() {
-	return (
-		document.querySelector('[data-action="cancelEdit"]') ||
-		document.getElementById("btn-cancel-edit") ||
-		document.querySelector('#btn-cancel-edit') ||
-		document.querySelector('.btn-cancel-edit') ||
-		document.querySelector('button[name="cancel"]') ||
-		document.querySelector('button[type="button"].cancel') ||
-		null
-	);
-}
-
 function syncCancelVisibility() {
 	const btns = [
 		...document.querySelectorAll('[data-action="cancelEdit"]'),
 		...document.querySelectorAll('#btn-cancel-edit')
 	];
 
-	// 同じ要素が重複して入るので unique 化
 	const uniq = Array.from(new Set(btns));
 	if (!uniq.length) return;
 
@@ -1115,35 +1076,26 @@ function syncCancelVisibility() {
 		document.body.classList.contains("is-editing");
 
 	uniq.forEach((btn) => {
-		// hidden 属性/プロパティ
 		btn.hidden = !show;
 		if (show) btn.removeAttribute("hidden");
 
-		// ★CSSの display:none を確実に潰す（!important）
 		btn.style.setProperty("display", show ? "inline-block" : "none", "important");
 		btn.style.setProperty("visibility", show ? "visible" : "hidden", "important");
 		btn.style.setProperty("opacity", show ? "1" : "0", "important");
 
-		// 埋もれ対策
 		btn.style.setProperty("position", "relative", "important");
 		btn.style.setProperty("z-index", "9999", "important");
 	});
 }
 
 
-
-
-
 // ===============================
-// 初期化
+// 追加下書き：終了
 // ===============================
 function endDraftAddMode() {
-	console.log("endDraftAddMode fired @", new Date().toISOString());
-
 	__pendingAddGroupId = "";
 	__pendingAddMode = false;
 
-	// hidden を戻す
 	const editMode = document.getElementById("editMode");
 	const editSnippetId = document.getElementById("editSnippetId");
 	const editGroupId = document.getElementById("editGroupId");
@@ -1151,16 +1103,14 @@ function endDraftAddMode() {
 	if (editSnippetId) editSnippetId.value = "";
 	if (editGroupId) editGroupId.value = "";
 
-	// グループ名：解除＆空に戻す（★追加開始で value を入れたので戻す）
 	const groupTitleInput = document.getElementById("edit-group-title");
 	if (groupTitleInput) {
 		groupTitleInput.disabled = false;
 		groupTitleInput.required = true;
 		groupTitleInput.readOnly = false;
-		groupTitleInput.value = ""; // ★ここが重要
+		groupTitleInput.value = "";
 	}
 
-	// 左右入力も下書きキャンセルなので空に戻す（任意だが事故が減る）
 	const t1 = document.querySelector('[data-role="editTitle"]') || document.getElementById("edit-title");
 	const c1 = document.querySelector('[data-role="editCode"]') || document.getElementById("edit-code");
 	if (t1) t1.value = "";
@@ -1183,37 +1133,24 @@ function endDraftAddMode() {
 	if (pt) pt.value = "";
 	if (pc) pc.value = "";
 
-	// ★追加下書きキャンセル後：右側表示を通常に戻す（後遺症対策）
-	const rn =
-		document.querySelector('[data-role="rightNormal"]') ||
-		document.querySelector('.right-normal');
-
-	const rp =
-		document.querySelector('[data-role="rightPreview"]') ||
-		document.querySelector('.right-preview');
-
+	const rn = document.querySelector('[data-role="rightNormal"]') || document.querySelector('.right-normal');
+	const rp = document.querySelector('[data-role="rightPreview"]') || document.querySelector('.right-preview');
 	if (rn) rn.style.display = "flex";
 	if (rp) rp.style.display = "none";
 
-
-
-	// 送信ボタン文言を戻す（★追加保存のまま問題の修正）
 	const submitBtn =
 		document.querySelector('[data-action="submit"]') ||
 		document.getElementById("btn-submit");
 	if (submitBtn) submitBtn.textContent = "登録";
 
-	// キャンセルは隠す
 	const cancelBtn =
 		document.querySelector('[data-action="cancelEdit"]') ||
 		document.getElementById("btn-cancel-edit");
 	if (cancelBtn) cancelBtn.hidden = true;
 
-	// 状態クラスを戻す
 	document.body.classList.remove("is-editing");
 	document.body.classList.remove("is-adding");
 
-	// 表示同期（あれば）
 	if (typeof syncCancelVisibility === "function") syncCancelVisibility();
 }
 
@@ -1223,7 +1160,6 @@ async function saveDraftAddToGroup() {
 	const groupId = __pendingAddGroupId;
 	if (!groupId) return;
 
-	// 念のため上限チェック
 	const current = getGroupSnippetCount(groupId);
 	if (current >= MAX_COLUMNS) {
 		alert(`このグループは最大 ${MAX_COLUMNS} 件までです（現在 ${current} 件）`);
@@ -1268,13 +1204,16 @@ async function saveDraftAddToGroup() {
 		return;
 	}
 
-	// ★追加保存後は編集に入らない（通常モードで戻す）
 	localStorage.removeItem(STORAGE_AUTO_EDIT_SNIPPET_KEY);
 
 	endDraftAddMode();
 	location.reload();
 }
 
+
+// ===============================
+// 初期化
+// ===============================
 document.addEventListener('DOMContentLoaded', () => {
 	initVerticalResizer();
 	initColumnResizers();
@@ -1285,14 +1224,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
 	updateButtonStates();
 
-	// ★下書き追加中だけ submit を横取り
 	const form = document.querySelector('[data-role="snippetForm"]') || document.getElementById("snippet-form");
 	if (form && !form.dataset.draftAddInit) {
 		form.dataset.draftAddInit = "1";
 		form.addEventListener("submit", (e) => {
 			if (!__pendingAddMode || !__pendingAddGroupId) return;
 
-			// INSERT ルートに確定したら通常送信を止める
 			e.preventDefault();
 
 			Promise.resolve(saveDraftAddToGroup()).catch((err) => {
@@ -1300,10 +1237,8 @@ document.addEventListener('DOMContentLoaded', () => {
 				alert("通信に失敗しました");
 			});
 		});
-
 	}
 
-	// ★キャンセルは1本に統合（adding / editing を見て分岐）
 	const cancelBtn =
 		document.querySelector('[data-action="cancelEdit"]') ||
 		document.getElementById("btn-cancel-edit");
@@ -1315,42 +1250,18 @@ document.addEventListener('DOMContentLoaded', () => {
 			const isAdding = document.body.classList.contains("is-adding");
 			const isEditing = document.body.classList.contains("is-editing");
 
-			// 何もしない状態なら通す（リンク/ボタン想定だが安全）
 			if (!isAdding && !isEditing) return;
 
 			e.preventDefault();
 			e.stopPropagation();
 
-			// 追加下書きのキャンセル
 			if (isAdding) {
 				endDraftAddMode();
 				syncCancelVisibility();
 				return;
 			}
 
-
-			// 編集キャンセル（exitEditMode は後述の 3) で外に出す）
-			// ここではカスタムイベントで委譲する（snippet-manager から編集実装に依存しない）
 			document.dispatchEvent(new CustomEvent("codeform:cancelEdit"));
 		});
 	}
-
-
-	//	// 既存：リロード後に自動 edit
-	//	const autoId = localStorage.getItem(STORAGE_AUTO_EDIT_SNIPPET_KEY);
-	//	if (autoId) {
-	//		localStorage.removeItem(STORAGE_AUTO_EDIT_SNIPPET_KEY);
-	//		if (document.body.classList.contains("is-trash")) return;
-	//
-	//		const col = document.querySelector(
-	//			`[data-role="snippetColumn"][data-snippet-id="${autoId}"]`
-	//		);
-	//
-	//		const editBtn = col?.querySelector('[data-action="editSnippet"], .btn-edit-snippet');
-	//		if (editBtn) editBtn.click();
-	//		else console.warn("auto edit target not found:", autoId);
-	//	}
-
-
 });
-
