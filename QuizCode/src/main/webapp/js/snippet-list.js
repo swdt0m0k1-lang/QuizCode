@@ -317,18 +317,27 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 
 		function goServerSearch(q) {
 			const params = new URLSearchParams();
-			if ((q || "").trim() !== "") params.set("q", (q || "").trim());
+			const qq = (q || "").trim();
+			if (qq !== "") params.set("q", qq);
 			params.set("includeDeleted", includeDeleted);
-			if (all === "1") params.set("all", "1"); // ★全体表モード維持
+
+			// ★全体表を強制OFF（サーバが allMode を保持してても確実に解除）
+			params.set("all", "0");
+
 			location.href = ctx + "/snippetList?" + params.toString();
 		}
 
 		function clearServerSearch() {
 			const params = new URLSearchParams();
 			params.set("includeDeleted", includeDeleted);
-			if (all === "1") params.set("all", "1"); // ★全体表モード維持
+
+			// ★全体表を強制OFF
+			params.set("all", "0");
+
 			location.href = ctx + "/snippetList?" + params.toString();
 		}
+
+
 
 		function updateHit() {
 			// allModeは cards が無いので件数表示は控えめに

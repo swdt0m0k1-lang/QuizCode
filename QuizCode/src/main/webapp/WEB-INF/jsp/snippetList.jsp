@@ -58,7 +58,7 @@ if (snippetCountByGroup == null)
 <title>コードスニペット一覧</title>
 
 <script defer
-	src="${pageContext.request.contextPath}/js/snippet-list.js?v=20260104_1"></script>
+	src="${pageContext.request.contextPath}/js/snippet-list.js?v=20260104_2"></script>
 
 
 <link rel="stylesheet"
@@ -189,7 +189,8 @@ if (snippetCountByGroup == null)
 				<%
 				if (allMode) {
 				%>
-				<span class="muted" style="margin-left: 8px;">※全体表モード</span>
+				<span class="muted" style="margin-left: 8px;">※全体表モード</span> <span
+					class="muted" style="margin-left: 8px;">※検索するとカード表示になります</span>
 				<%
 				}
 				%>
