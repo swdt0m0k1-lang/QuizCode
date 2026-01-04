@@ -1,0 +1,176 @@
+/* ==================================================
+   buttons.css
+   ボタン見た目の統一（最終整理版）
+================================================== */
+
+/* ----------------------------------------------
+   0) 共通変数（ここを変えるだけで全体が追従）
+---------------------------------------------- */
+:root {
+	--btn-height: 28px;
+	--btn-height-sm: 28px;
+
+	--btn-radius: 8px;
+	--btn-radius-sm: 7px;
+
+	--btn-font-size: 14px;
+	--btn-font-size-sm: 12px;
+
+	--color-primary: #4f7cff;
+	--color-primary-hover: #3d6cf0;
+
+	--color-secondary-bg: #f0f2f5;
+	--color-secondary-hover: #e4e7eb;
+	--color-secondary-border: #cfd6dd;
+
+	--color-danger-bg: #ffecec;
+	--color-danger-hover: #ffd6d6;
+	--color-danger-border: #f3b5b5;
+	--color-danger-text: #b00020;
+
+	--color-ghost-border: #a3d7b0;
+	--color-ghost-text: #1e7e34;
+	--color-ghost-hover: #e6f4ea;
+}
+
+/* ----------------------------------------------
+   1) 共通ボタン（正規ルート）
+---------------------------------------------- */
+.btn {
+	height: var(--btn-height);
+	padding: 0 14px;
+	border-radius: var(--btn-radius);
+	border: 1px solid transparent;
+
+	font-size: var(--btn-font-size);
+	font-weight: 600;
+	line-height: 1;
+
+	cursor: pointer;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	white-space: nowrap;
+
+	background: transparent;
+	color: inherit;
+
+	transition:
+		background 0.15s ease,
+		color 0.15s ease,
+		border-color 0.15s ease,
+		box-shadow 0.15s ease,
+		transform 0.05s ease;
+}
+
+.btn:active {
+	transform: translateY(1px);
+}
+
+/* キーボード操作 */
+.btn:focus-visible {
+	outline: none;
+	box-shadow: 0 0 0 4px rgba(80, 140, 255, 0.25);
+}
+
+/* 無効状態 */
+.btn:disabled,
+.btn[disabled] {
+	opacity: 0.55;
+	transform: none;
+	box-shadow: none;
+}
+
+/* ----------------------------------------------
+   2) サイズ
+---------------------------------------------- */
+.btn--sm {
+	height: var(--btn-height-sm);
+	padding: 0 10px;
+	font-size: var(--btn-font-size-sm);
+	border-radius: var(--btn-radius-sm);
+}
+
+/* ----------------------------------------------
+   3) 種別
+---------------------------------------------- */
+
+/* primary（登録・更新） */
+.btn--primary {
+	background: var(--color-primary);
+	color: #fff;
+}
+
+.btn--primary:hover {
+	background: var(--color-primary-hover);
+}
+
+/* secondary（編集・均等化など） */
+.btn--secondary {
+	background: var(--color-secondary-bg);
+	color: #333;
+	border-color: var(--color-secondary-border);
+}
+
+.btn--secondary:hover {
+	background: var(--color-secondary-hover);
+}
+
+/* danger（削除系） */
+.btn--danger {
+	background: var(--color-danger-bg);
+	color: var(--color-danger-text);
+	border-color: var(--color-danger-border);
+}
+
+.btn--danger:hover {
+	background: var(--color-danger-hover);
+}
+
+/* ghost（復元など控えめ） */
+.btn--ghost {
+	background: transparent;
+	color: var(--color-ghost-text);
+	border-color: var(--color-ghost-border);
+}
+
+.btn--ghost:hover {
+	background: var(--color-ghost-hover);
+}
+
+/* ----------------------------------------------
+   4) レイアウト補助（見た目のみ・責務限定）
+---------------------------------------------- */
+
+/* スニペット操作ボタン並び */
+.snippet-actions {
+	display: flex;
+	gap: 6px;
+	margin-bottom: 6px;
+}
+
+/* 下部中央固定ボタン群 */
+.group2-buttons {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.group2-buttons .btn {
+	width: 200px;
+}
+
+/* ----------------------------------------------
+   5) 互換救済（.btn を付け忘れても最低限整う）
+   ※ 今後は新規追加しない
+---------------------------------------------- */
+.editor-actions button,
+.snippet-actions button,
+.group2-buttons button,
+.picker-container button {
+	height: var(--btn-height);
+	padding: 0 14px;
+	border-radius: var(--btn-radius);
+	font-weight: 600;
+}

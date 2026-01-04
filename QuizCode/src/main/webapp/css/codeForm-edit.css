@@ -1,0 +1,270 @@
+/* ==================================================
+   codeForm-edit.css（codeFormページ専用）
+   編集モードの状態制御・表示切替・崩れ防止
+================================================== */
+
+
+/* ==================================================
+   0) 変数定義（まずここを見る）
+================================================== */
+:root {
+	/* 無効化系 */
+	--disabled-opacity: 0.55;
+	--disabled-bg: #d9d9d9;
+	--disabled-border: #bdbdbd;
+	--disabled-text: #666;
+
+	/* 編集モード強調 */
+	--submit-font-weight-edit: 700;
+
+	/* z-index 管理 */
+	--z-resizer: 50;
+	--z-preview: 1;
+}
+
+
+/* ==================================================
+   1) 編集モード切り替え（is-editing）
+   「何が切り替わるか」はまずここを見る
+================================================== */
+
+/* ---------- 1-1) 上部：列操作ボタンを無効化 ---------- */
+body.code-form-page.is-editing [data-action="addColumn"],
+body.code-form-page.is-editing [data-action="removeColumn"],
+body.code-form-page.is-editing [data-action="normalizeColumns"],
+body.code-form-page.is-editing #btn-plus,
+body.code-form-page.is-editing #btn-minus,
+body.code-form-page.is-editing #btn-normalize-columns,
+body.code-form-page.is-adding [data-action="addColumn"],
+body.code-form-page.is-adding [data-action="removeColumn"],
+body.code-form-page.is-adding [data-action="normalizeColumns"],
+body.code-form-page.is-adding #btn-plus,
+body.code-form-page.is-adding #btn-minus,
+body.code-form-page.is-adding #btn-normalize-columns {
+	pointer-events: none;
+	opacity: var(--disabled-opacity);
+	filter: grayscale(1);
+
+	background: var(--disabled-bg) !important;
+	border-color: var(--disabled-border) !important;
+	color: var(--disabled-text) !important;
+}
+
+
+/* ---------- 1-2) 更新ボタンを強調 ---------- */
+body.code-form-page.is-editing [data-action="submit"],
+body.code-form-page.is-editing #btn-submit {
+	font-weight: var(--submit-font-weight-edit);
+}
+
+/* ---------- 1-3) 下（group2）の操作ボタンを無効化 ---------- */
+body.code-form-page.is-editing .group2 button,
+body.code-form-page.is-adding .group2 button {
+	pointer-events: none;
+	opacity: var(--disabled-opacity);
+	filter: grayscale(1);
+}
+
+
+
+/* ==================================================
+   2) キャンセル表示制御（CSSだけで完結）
+================================================== */
+
+/* 通常は非表示 */
+body.code-form-page [data-action="cancelEdit"],
+body.code-form-page #btn-cancel-edit {
+	display: none;
+}
+
+/* 編集モード時のみ表示 */
+body.code-form-page.is-editing [data-action="cancelEdit"],
+body.code-form-page.is-editing #btn-cancel-edit,
+body.code-form-page.is-adding [data-action="cancelEdit"],
+body.code-form-page.is-adding #btn-cancel-edit {
+	display: inline-flex;
+}
+
+
+
+/* ==================================================
+   3) submitエリア（登録 / 更新 + キャンセル）
+================================================== */
+body.code-form-page .submit-area {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+
+/* ==================================================
+   4) 右カラム：登録フォーム / 編集前プレビュー切替
+   ※ display制御はここだけ
+================================================== */
+
+/* 通常状態 */
+body.code-form-page .right-normal {
+	display: flex;
+	flex-direction: column;
+}
+
+body.code-form-page .right-preview {
+	display: none;
+}
+
+/* 編集モード */
+body.code-form-page.is-editing .right-normal {
+	display: none;
+}
+
+body.code-form-page.is-editing .right-preview {
+	display: flex;
+	flex-direction: column;
+}
+
+/* =========================================
+   右側プレビュー（readonly）は「表示専用」
+   - 見た目は入力欄にしない
+   - ただしコピーできることが直感的に伝わる
+========================================= */
+
+body.code-form-page .right-preview input[readonly],
+body.code-form-page .right-preview textarea[readonly] {
+	background: transparent;
+	border: none;
+	outline: none;
+	box-shadow: none;
+
+	padding: 0;
+	resize: none;
+
+	color: inherit;
+	cursor: text;
+	/* ★ここだけ変更：テキスト選択カーソル */
+}
+
+/* focus / focus-visible リングを完全に無効化 */
+body.code-form-page .right-preview input[readonly]:focus,
+body.code-form-page .right-preview textarea[readonly]:focus,
+body.code-form-page .right-preview input[readonly]:focus-visible,
+body.code-form-page .right-preview textarea[readonly]:focus-visible {
+	outline: none;
+	box-shadow: none;
+}
+
+/* ==================================================
+   4-A) 追加下書き（is-adding）時の右側を「表示専用」寄せ
+   - 右カラムは right-normal を使う（編集前プレビューではない）
+   - JS側で title2/code2 に readOnly を付けている前提
+================================================== */
+
+body.code-form-page.is-adding .right-normal input[readonly],
+body.code-form-page.is-adding .right-normal textarea[readonly] {
+	background: transparent;
+	border: none;
+	outline: none;
+	box-shadow: none;
+
+	padding: 0;
+	resize: none;
+
+	color: inherit;
+	cursor: text;
+	/* コピーしやすい */
+}
+
+/* focus / focus-visible リングを完全に無効化（追加下書き右側） */
+body.code-form-page.is-adding .right-normal input[readonly]:focus,
+body.code-form-page.is-adding .right-normal textarea[readonly]:focus,
+body.code-form-page.is-adding .right-normal input[readonly]:focus-visible,
+body.code-form-page.is-adding .right-normal textarea[readonly]:focus-visible {
+	outline: none;
+	box-shadow: none;
+}
+
+/* ==================================================
+   5) 高さ崩れ防止（flex / min-height）
+================================================== */
+body.code-form-page .right-column {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	overflow: hidden;
+	/* プレビューが境界を越えない */
+}
+
+body.code-form-page .right-normal,
+body.code-form-page .right-preview {
+	flex: 1 1 auto;
+	min-height: 0;
+}
+
+body.code-form-page .right-column textarea {
+	flex: 1 1 auto;
+	min-height: 0;
+}
+
+/* =========================
+   右側プレビューを高さいっぱいにする
+========================= */
+
+/* 右カラムは縦積み（プレビュー表示時に伸ばす） */
+.code-form-page .right-column {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	/* 子のoverflow/heightが効く条件 */
+}
+
+/* right-preview を縦に伸ばす */
+.code-form-page .right-preview {
+	display: flex;
+	/* JSで block にしてもOK、flexに上書きされる */
+	flex-direction: column;
+	flex: 1 1 0;
+	min-height: 0;
+	gap: 6px;
+}
+
+/* textarea を残り全部使う */
+.code-form-page .right-preview textarea {
+	flex: 1 1 0;
+	min-height: 0;
+	height: auto;
+	/* 既存のheight固定があれば解除 */
+	resize: none;
+	/* 任意：不要なら消してOK */
+}
+
+.code-form-page .right-preview textarea {
+	overflow: auto;
+}
+
+.code-form-page #input-columns .code-column {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+}
+
+.code-form-page #input-columns .code-column textarea {
+	flex: 1 1 0;
+	min-height: 0;
+}
+
+
+/* ==================================================
+   6) リサイザー最前面化
+================================================== */
+body.code-form-page .column-resizer {
+	position: relative;
+	z-index: var(--z-resizer);
+}
+
+/* プレビューが resizer を覆わないように */
+body.code-form-page .right-preview,
+body.code-form-page .right-preview textarea,
+body.code-form-page .right-preview input {
+	position: relative;
+	z-index: var(--z-preview);
+}

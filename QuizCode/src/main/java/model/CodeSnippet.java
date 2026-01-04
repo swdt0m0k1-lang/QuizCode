@@ -14,12 +14,34 @@ public class CodeSnippet {
 	private boolean deleted; // 論理削除フラグ
 	private Timestamp createdAt; // 作成日時
 	private Timestamp updatedAt; // 更新日時
+	private Integer sortOrder; // 並び順（null許容）
 
 	// =========================
-	// コンストラクタ
+	// コンストラクタ（既存：互換用）
 	// =========================
-	public CodeSnippet(int id, int groupId, String title, String code, boolean deleted,
-			Timestamp createdAt, Timestamp updatedAt) {
+	public CodeSnippet(
+			int id,
+			int groupId,
+			String title,
+			String code,
+			boolean deleted,
+			Timestamp createdAt,
+			Timestamp updatedAt) {
+		this(id, groupId, title, code, deleted, createdAt, updatedAt, null);
+	}
+
+	// =========================
+	// コンストラクタ（sortOrder対応・正式版）
+	// =========================
+	public CodeSnippet(
+			int id,
+			int groupId,
+			String title,
+			String code,
+			boolean deleted,
+			Timestamp createdAt,
+			Timestamp updatedAt,
+			Integer sortOrder) {
 		this.id = id;
 		this.groupId = groupId;
 		this.title = title;
@@ -27,6 +49,7 @@ public class CodeSnippet {
 		this.deleted = deleted;
 		this.createdAt = createdAt;
 		this.updatedAt = updatedAt;
+		this.sortOrder = sortOrder;
 	}
 
 	// =========================
@@ -88,8 +111,16 @@ public class CodeSnippet {
 		this.updatedAt = updatedAt;
 	}
 
+	public Integer getSortOrder() {
+		return sortOrder;
+	}
+
+	public void setSortOrder(Integer sortOrder) {
+		this.sortOrder = sortOrder;
+	}
+
 	// =========================
-	// デバッグ用 toString()
+	// デバッグ用
 	// =========================
 	@Override
 	public String toString() {
@@ -98,6 +129,7 @@ public class CodeSnippet {
 				", groupId=" + groupId +
 				", title='" + title + '\'' +
 				", deleted=" + deleted +
+				", sortOrder=" + sortOrder +
 				", createdAt=" + createdAt +
 				", updatedAt=" + updatedAt +
 				'}';

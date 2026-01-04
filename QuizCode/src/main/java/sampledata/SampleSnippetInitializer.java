@@ -11,6 +11,10 @@ import dao.SnippetGroupDAO;
 import model.CodeSnippet;
 import model.SnippetGroup;
 
+/**
+ * 初回起動時にサンプルグループ(ID=1目安)とスニペットを登録するリスナー
+ * 論理削除済も含めてID=1が存在する場合は登録をスキップ
+ */
 @WebListener
 public class SampleSnippetInitializer implements ServletContextListener {
 
@@ -20,21 +24,22 @@ public class SampleSnippetInitializer implements ServletContextListener {
 			SnippetGroupDAO groupDAO = new SnippetGroupDAO();
 			CodeSnippetDAO snippetDAO = new CodeSnippetDAO();
 
-			// --- サンプルグループが既に存在するかチェック ---
-			SnippetGroup latestGroup = groupDAO.findLatestGroupNotDeleted();
-			if (latestGroup != null && !latestGroup.isDeleted()
-					&& "サンプルコードグループ".equals(latestGroup.getTitle())) {
-				System.out.println("サンプルグループはすでに存在するため登録しません。");
-				return; // すでに存在する場合は登録しない
+			// --- ID=1 が既に存在するかチェック（論理削除済も含む） ---
+			SnippetGroup group1 = groupDAO.findById(1);
+			if (group1 != null) {
+				System.out.println("ID=1 のサンプルグループは既に存在するため登録をスキップします。");
+				return;
 			}
 
 			// --- 新規グループ作成 ---
 			int groupId = groupDAO.insertGroup("サンプルコードグループ");
+			// 注意: AUTO_INCREMENT のため厳密には ID=1 とは限らない
+			System.out.println("サンプルグループを作成しました（ID=" + groupId + "）");
 
-			// 現在時刻を作成
+			// 現在時刻
 			Timestamp now = new Timestamp(System.currentTimeMillis());
 
-			// --- サンプルコード登録 ---
+			// --- サンプルスニペット登録 ---
 			snippetDAO.insert(new CodeSnippet(0, groupId,
 					"HelloWorld",
 					"public class HelloWorld {\n" +
@@ -73,7 +78,7 @@ public class SampleSnippetInitializer implements ServletContextListener {
 							"}",
 					false, now, now));
 
-			System.out.println("サンプル snippet_group と code_snippets を登録しました。");
+			System.out.println("初回起動用サンプルグループとスニペットを登録しました。");
 
 		} catch (Exception e) {
 			e.printStackTrace();
@@ -83,6 +88,6 @@ public class SampleSnippetInitializer implements ServletContextListener {
 
 	@Override
 	public void contextDestroyed(ServletContextEvent sce) {
-		// 特に何もしません
+		// 特に処理なし
 	}
 }
