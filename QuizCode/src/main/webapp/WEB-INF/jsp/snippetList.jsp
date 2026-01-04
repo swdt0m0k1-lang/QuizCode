@@ -195,7 +195,8 @@ if (snippetCountByGroup == null)
 			</div>
 
 			<div class="row">
-				並び: <select id="sortSelect" <%=allMode ? "disabled" : ""%>>
+				並び:<select id="sortSelect" <%=allMode ? "disabled" : ""%>>
+					<option value="idAsc" selected>ID順（123...）</option>
 					<option value="updatedDesc">更新日（新→古）</option>
 					<option value="updatedAsc">更新日（古→新）</option>
 					<option value="titleAsc">タイトル順</option>

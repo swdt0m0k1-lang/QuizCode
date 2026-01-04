@@ -156,7 +156,6 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 			}
 		}
 
-
 		searchBox.addEventListener("keydown", (e) => {
 			if (e.key === "Enter") {
 				e.preventDefault();
@@ -245,6 +244,62 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 		refreshSearch();
 	}
 
+	// --------------------------------------------
+	// 並び替え（現在のsortSelectに従う）
+	// --------------------------------------------
+	function parseTs(s) {
+		if (!s) return 0;
+		const v = String(s).replace(" ", "T"); // Safari対策
+		const t = Date.parse(v);
+		return Number.isNaN(t) ? 0 : t;
+	}
+
+	function sortCardsByCurrentMode() {
+		const wrap = qs(".cards");
+		if (!wrap) return;
+
+		// デフォルトを idAsc に変更する
+		const mode = qs("#sortSelect")?.value || "idAsc";
+		const cards = Array.from(wrap.querySelectorAll(".card[data-snippet-id]"));
+
+		cards.sort((a, b) => {
+			const ida = Number(a.dataset.snippetId || "0");
+			const idb = Number(b.dataset.snippetId || "0");
+
+			// ID順モードの追加
+			if (mode === "idAsc") {
+				return ida - idb;
+			}
+
+			if (mode === "titleAsc") {
+				const ta = (a.dataset.title || "");
+				const tb = (b.dataset.title || "");
+				const c = ta.localeCompare(tb, "ja");
+				return c !== 0 ? c : (ida - idb);
+			}
+
+			if (mode === "updatedAsc") {
+				const ua = parseTs(a.dataset.updated);
+				const ub = parseTs(b.dataset.updated);
+				const c = ua - ub;
+				return c !== 0 ? c : (ida - idb);
+			}
+
+			if (mode === "updatedDesc") {
+				const ua = parseTs(a.dataset.updated);
+				const ub = parseTs(b.dataset.updated);
+				const c = ub - ua;
+				// 更新日が同じならIDが新しい方を上にする(idb - ida)か、
+				// 常にID順を守るなら(ida - idb)にするか検討してください
+				return c !== 0 ? c : (idb - ida);
+			}
+
+			// fallbackも ID昇順にする
+			return ida - idb;
+		});
+
+		for (const c of cards) wrap.appendChild(c);
+	}
 	// --------------------------------------------
 	// 表示トグル（カード内）
 	// --------------------------------------------
@@ -482,7 +537,7 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 			</div>
 		`;
 
-		cards.insertBefore(card, cards.firstChild);
+		cards.appendChild(card); // いったん追加
 		refreshSearch();
 		return card;
 	}
@@ -674,6 +729,10 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 
 				removeEmptyMessageCardIfExists();
 				insertNewSnippetCard(snippetId, title, extractUpdatedAt(data) || nowStamp());
+
+				// ★並び選択に従って並べ直す（更新日順なら「末尾/先頭」へ動く）
+				sortCardsByCurrentMode();
+
 				bumpSnippetCount(+1);
 
 				els.hidId.value = String(snippetId);
@@ -688,6 +747,7 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 			const id = (els.hidId?.value || "").trim();
 			if (!id) { alert("編集対象がありません"); return; }
 
+			// 先にUIだけ即時反映（体感速度）
 			updateCardUI(id, title, code, nowStamp());
 
 			const res = await fetch(ctx + "/SnippetUpdateServlet", {
@@ -733,6 +793,9 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 				els.ot.value = title;
 				els.oc.value = code;
 			}
+
+			// ★更新後も並び選択に従って並べ直す
+			sortCardsByCurrentMode();
 
 			closeEditor(true);
 
@@ -891,11 +954,21 @@ const STORAGE_AUTO_EDIT_SNIPPET_KEY = "snippetList.autoEditSnippetId";
 
 		if (els?.btnSave) els.btnSave.addEventListener("click", handleEditSave);
 
+		// 表示ボタン初期状態
 		qsa(".btn-show-snippet").forEach((btn) => {
 			btn.classList.add("btn--secondary");
 			btn.classList.remove("btn--primary");
 			if ((btn.textContent || "").trim() === "閉じる") btn.textContent = "表示";
 		});
+
+		// ★並び替えの変更を即反映（カードだけ）
+		const sortSel = qs("#sortSelect");
+		if (sortSel && !sortSel.dataset.bind) {
+			sortSel.dataset.bind = "1";
+			sortSel.addEventListener("change", () => sortCardsByCurrentMode());
+		}
+
+		sortCardsByCurrentMode();
 
 		const autoId = sessionStorage.getItem(STORAGE_AUTO_EDIT_SNIPPET_KEY);
 		if (autoId) {
