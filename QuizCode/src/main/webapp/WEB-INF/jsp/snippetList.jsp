@@ -190,7 +190,7 @@ if (snippetCountByGroup == null)
 				if (allMode) {
 				%>
 				<span class="muted" style="margin-left: 8px;">※全体表モード</span> <span
-					class="muted" style="margin-left: 8px;">※検索するとカード表示になります</span>
+					class="badge" style="margin-left: 8px;">※検索するとカード表示になります</span>
 				<%
 				}
 				%>
