@@ -1,34 +1,48 @@
 /* ==================================================
-   codeForm-edit.css（codeFormページ専用）
-   編集モードの状態制御・表示切替・崩れ防止
+   /css/codeForm-edit.css（codeFormページ専用）
+   目的:
+   - 編集モード/追加下書きモードの「状態制御」をCSS側で担う
+   - 表示切替（フォーム <-> プレビュー）をCSSだけで完結させる
+   - flex の高さ崩れ（textareaがはみ出す等）を防ぐ
+   前提:
+   - body に page識別: .code-form-page
+   - JSが状態クラスを付ける: .is-editing / .is-adding
 ================================================== */
 
 
 /* ==================================================
-   0) 変数定義（まずここを見る）
+   0) 変数定義（チューニングは基本ここだけ）
+   - 無効化の見た目
+   - 編集モードの強調
+   - z-index（リサイザーを最前面に）
 ================================================== */
 :root {
-	/* 無効化系 */
+	/* 無効化（クリック不可 + 見た目を弱める） */
 	--disabled-opacity: 0.55;
 	--disabled-bg: #d9d9d9;
 	--disabled-border: #bdbdbd;
 	--disabled-text: #666;
 
-	/* 編集モード強調 */
+	/* 編集モード時の「更新」強調 */
 	--submit-font-weight-edit: 700;
 
-	/* z-index 管理 */
+	/* 重なり順の管理（リサイザー > プレビュー） */
 	--z-resizer: 50;
 	--z-preview: 1;
 }
 
 
 /* ==================================================
-   1) 編集モード切り替え（is-editing）
-   「何が切り替わるか」はまずここを見る
+   1) 編集モード/追加下書きモードの切替（is-editing / is-adding）
+   ここが「状態で何が変わるか」の一覧
 ================================================== */
 
-/* ---------- 1-1) 上部：列操作ボタンを無効化 ---------- */
+/* ---------- 1-1) 上部：列操作ボタンを無効化 ----------
+   - 編集中/追加下書き中は列の増減や均等化を触れないようにする
+   - pointer-events: none でクリック無効化
+   - 視覚的にも「無効」に見せる（opacity, grayscale, 色固定）
+   - !important はボタン種別（primary等）より優先するための保険
+*/
 body.code-form-page.is-editing [data-action="addColumn"],
 body.code-form-page.is-editing [data-action="removeColumn"],
 body.code-form-page.is-editing [data-action="normalizeColumns"],
@@ -51,13 +65,18 @@ body.code-form-page.is-adding #btn-normalize-columns {
 }
 
 
-/* ---------- 1-2) 更新ボタンを強調 ---------- */
+/* ---------- 1-2) submit（更新）ボタンを強調 ----------
+   - 編集モード中は「更新」操作が主役なので太字にする
+*/
 body.code-form-page.is-editing [data-action="submit"],
 body.code-form-page.is-editing #btn-submit {
 	font-weight: var(--submit-font-weight-edit);
 }
 
-/* ---------- 1-3) 下（group2）の操作ボタンを無効化 ---------- */
+/* ---------- 1-3) 下部（group2）の操作ボタンを無効化 ----------
+   - 編集中/追加下書き中は別操作に逸れないよう全体を止める
+   - 見た目は 1-1 と同じく「無効感」を出す
+*/
 body.code-form-page.is-editing .group2 button,
 body.code-form-page.is-adding .group2 button {
 	pointer-events: none;
@@ -68,16 +87,18 @@ body.code-form-page.is-adding .group2 button {
 
 
 /* ==================================================
-   2) キャンセル表示制御（CSSだけで完結）
+   2) キャンセルボタン表示制御（CSSだけで完結）
+   - 通常は非表示
+   - 編集/追加下書き中だけ表示（inline-flex）
 ================================================== */
 
-/* 通常は非表示 */
+/* 通常は非表示（誤操作防止） */
 body.code-form-page [data-action="cancelEdit"],
 body.code-form-page #btn-cancel-edit {
 	display: none;
 }
 
-/* 編集モード時のみ表示 */
+/* 状態が付いた時だけ表示する */
 body.code-form-page.is-editing [data-action="cancelEdit"],
 body.code-form-page.is-editing #btn-cancel-edit,
 body.code-form-page.is-adding [data-action="cancelEdit"],
@@ -88,7 +109,8 @@ body.code-form-page.is-adding #btn-cancel-edit {
 
 
 /* ==================================================
-   3) submitエリア（登録 / 更新 + キャンセル）
+   3) submit エリアのレイアウト（登録/更新 + キャンセル）
+   - ボタンが増えても折り返して崩れない
 ================================================== */
 body.code-form-page .submit-area {
 	display: flex;
@@ -99,36 +121,39 @@ body.code-form-page .submit-area {
 
 
 /* ==================================================
-   4) 右カラム：登録フォーム / 編集前プレビュー切替
-   ※ display制御はここだけ
+   4) 右カラムの表示切替（登録フォーム <-> 編集前プレビュー）
+   ポイント:
+   - displayの制御は「ここだけ」に集約する（探しやすい）
 ================================================== */
 
-/* 通常状態 */
+/* 通常状態: 入力フォーム（right-normal）を表示 */
 body.code-form-page .right-normal {
 	display: flex;
 	flex-direction: column;
 }
 
+/* 通常状態: プレビュー（right-preview）は隠す */
 body.code-form-page .right-preview {
 	display: none;
 }
 
-/* 編集モード */
+/* 編集モード: 入力フォームを隠す */
 body.code-form-page.is-editing .right-normal {
 	display: none;
 }
 
+/* 編集モード: プレビューを表示 */
 body.code-form-page.is-editing .right-preview {
 	display: flex;
 	flex-direction: column;
 }
 
 /* =========================================
-   右側プレビュー（readonly）は「表示専用」
-   - 見た目は入力欄にしない
-   - ただしコピーできることが直感的に伝わる
+   右側プレビュー（readonly）は「表示専用」表現
+   ねらい:
+   - 入力欄に見せない（背景/枠/影を消す）
+   - ただしコピーできることが直感的に伝わる（cursor:text）
 ========================================= */
-
 body.code-form-page .right-preview input[readonly],
 body.code-form-page .right-preview textarea[readonly] {
 	background: transparent;
@@ -141,10 +166,10 @@ body.code-form-page .right-preview textarea[readonly] {
 
 	color: inherit;
 	cursor: text;
-	/* ★ここだけ変更：テキスト選択カーソル */
+	/* テキスト選択カーソル（コピーできる） */
 }
 
-/* focus / focus-visible リングを完全に無効化 */
+/* プレビューは focus リングを完全に出さない（見た目が入力っぽくなるため） */
 body.code-form-page .right-preview input[readonly]:focus,
 body.code-form-page .right-preview textarea[readonly]:focus,
 body.code-form-page .right-preview input[readonly]:focus-visible,
@@ -153,12 +178,15 @@ body.code-form-page .right-preview textarea[readonly]:focus-visible {
 	box-shadow: none;
 }
 
-/* ==================================================
-   4-A) 追加下書き（is-adding）時の右側を「表示専用」寄せ
-   - 右カラムは right-normal を使う（編集前プレビューではない）
-   - JS側で title2/code2 に readOnly を付けている前提
-================================================== */
 
+/* ==================================================
+   4-A) 追加下書き（is-adding）の右側を「表示専用」寄せ
+   前提:
+   - 編集前プレビューは使わない（right-normal側を使う）
+   - JSが title2/code2 に readOnly を付ける
+   効果:
+   - right-normal でも「表示専用見た目」に寄せられる
+================================================== */
 body.code-form-page.is-adding .right-normal input[readonly],
 body.code-form-page.is-adding .right-normal textarea[readonly] {
 	background: transparent;
@@ -174,7 +202,7 @@ body.code-form-page.is-adding .right-normal textarea[readonly] {
 	/* コピーしやすい */
 }
 
-/* focus / focus-visible リングを完全に無効化（追加下書き右側） */
+/* 追加下書き時も focus リングを出さない */
 body.code-form-page.is-adding .right-normal input[readonly]:focus,
 body.code-form-page.is-adding .right-normal textarea[readonly]:focus,
 body.code-form-page.is-adding .right-normal input[readonly]:focus-visible,
@@ -183,8 +211,13 @@ body.code-form-page.is-adding .right-normal textarea[readonly]:focus-visible {
 	box-shadow: none;
 }
 
+
 /* ==================================================
-   5) 高さ崩れ防止（flex / min-height）
+   5) 高さ崩れ防止（flex / min-height:0）
+   よくある崩れ:
+   - flex子要素の textarea が親を突き抜ける
+   対策:
+   - 親/子に min-height:0 を入れて overflow が効く条件を作る
 ================================================== */
 body.code-form-page .right-column {
 	display: flex;
@@ -206,41 +239,42 @@ body.code-form-page .right-column textarea {
 }
 
 /* =========================
-   右側プレビューを高さいっぱいにする
+   右側プレビューを「高さいっぱい」に伸ばす
+   - ここから下は right-preview の伸縮を強める調整群
+   - JSで display:block にされても flex に上書きされる設計
 ========================= */
 
-/* 右カラムは縦積み（プレビュー表示時に伸ばす） */
+/* 右カラムは縦積み（子のoverflow/heightが効く条件を保証） */
 .code-form-page .right-column {
 	display: flex;
 	flex-direction: column;
 	min-height: 0;
-	/* 子のoverflow/heightが効く条件 */
 }
 
-/* right-preview を縦に伸ばす */
+/* right-preview を縦に伸ばす（残り領域を使う） */
 .code-form-page .right-preview {
 	display: flex;
-	/* JSで block にしてもOK、flexに上書きされる */
 	flex-direction: column;
 	flex: 1 1 0;
 	min-height: 0;
 	gap: 6px;
 }
 
-/* textarea を残り全部使う */
+/* textarea を残り全部使う（固定heightがあっても解除できるように） */
 .code-form-page .right-preview textarea {
 	flex: 1 1 0;
 	min-height: 0;
 	height: auto;
-	/* 既存のheight固定があれば解除 */
 	resize: none;
 	/* 任意：不要なら消してOK */
 }
 
 .code-form-page .right-preview textarea {
 	overflow: auto;
+	/* 内容が多いときは中でスクロール */
 }
 
+/* 左側（複数カラム入力）も textarea が突き抜けないように同じ考え方 */
 .code-form-page #input-columns .code-column {
 	display: flex;
 	flex-direction: column;
@@ -254,14 +288,15 @@ body.code-form-page .right-column textarea {
 
 
 /* ==================================================
-   6) リサイザー最前面化
+   6) リサイザー最前面化（操作性の保険）
+   - プレビューが上に被さるとドラッグできなくなるので z-index を制御
 ================================================== */
 body.code-form-page .column-resizer {
 	position: relative;
 	z-index: var(--z-resizer);
 }
 
-/* プレビューが resizer を覆わないように */
+/* プレビュー側は resizer より下に置く */
 body.code-form-page .right-preview,
 body.code-form-page .right-preview textarea,
 body.code-form-page .right-preview input {
