@@ -593,35 +593,52 @@ async function restoreSelectedGroupAll() {
 
 
 // ===============================
-// ★追加/編集に入る前に：上フォームを必ず「2カラム固定」に戻す
+// ★追加/編集に入る前に：上フォームを必ず「2カラム固定」に戻す（強化版）
 // ===============================
 function normalizeInputColumnsToTwoForCodeForm() {
 	const columns = document.getElementById("input-columns");
 	if (!columns) return;
 
+	// 左：#edit-title を含む .code-column（必須）
 	const left = document.getElementById("edit-title")?.closest(".code-column");
 	if (!left) return;
 
-	const right = columns.querySelector(".right-column");
-	if (!right) return;
+	// 右：まず #title2 から辿る（.right-column が消えてても拾える）
+	let right =
+		document.getElementById("title2")?.closest(".code-column") ||
+		columns.querySelector(".right-column");
 
+	// 右カラムが無い（=「コードエリア1」で右列自体が消えてる）なら作る
+	if (!right) {
+		right = document.createElement("div");
+		right.className = "code-column right-column";
+		right.innerHTML = `
+			<input type="text" id="title2" name="title" placeholder="タイトル">
+			<textarea id="code2" name="code"></textarea>
+		`;
+		columns.appendChild(right);
+	}
+
+	// resizer を1本だけにする（無ければ作る）
 	let resizer = columns.querySelector(".column-resizer");
 	if (!resizer) {
 		resizer = document.createElement("div");
 		resizer.className = "column-resizer";
-		columns.insertBefore(resizer, right);
 	}
 
+	// 余計な resizer は削除
 	columns.querySelectorAll(".column-resizer").forEach((r, idx) => {
-		if (idx === 0) return;
+		if (r === resizer) return;
 		r.remove();
 	});
 
+	// 余計な .code-column は削除（左・右以外は全部消す）
 	Array.from(columns.querySelectorAll(":scope > .code-column")).forEach((col) => {
 		if (col === left || col === right) return;
 		col.remove();
 	});
 
+	// 並びを [left, resizer, right] に強制
 	if (columns.firstElementChild !== left) {
 		columns.insertBefore(left, columns.firstElementChild);
 	}
@@ -631,10 +648,16 @@ function normalizeInputColumnsToTwoForCodeForm() {
 	if (resizer.nextElementSibling !== right) {
 		columns.insertBefore(resizer, right);
 	}
+	// right が末尾じゃなければ末尾へ（ズレ対策）
+	if (right.parentElement !== columns) {
+		columns.appendChild(right);
+	}
 
+	// 幅をリセット
 	left.style.flex = "1 1 0";
 	right.style.flex = "1 1 0";
 
+	// resizer 再初期化
 	if (typeof initColumnResizers === "function") initColumnResizers(columns);
 }
 
