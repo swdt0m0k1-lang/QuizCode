@@ -38,7 +38,8 @@ public class DbUtil {
 	 * - パスを変更すると「別DB」として扱われる
 	 * - Windows環境では / と \\ の混在に注意
 	 */
-	private static final String JDBC_URL = "jdbc:h2:file:C:/pleiades/2024-12/workspace/QuizCode/quizdb";
+	private static final String JDBC_URL = "jdbc:h2:file:~/.quizcode/quizdb";
+	//"jdbc:h2:file:C:/pleiades/2024-12/workspace/QuizCode/quizdb";
 
 	/**
 	 * DB接続ユーザー名
