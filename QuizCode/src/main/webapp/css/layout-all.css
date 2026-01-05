@@ -1,5 +1,7 @@
 /* ==================================================
-   1. ベース
+   1. ベース（全ページ共通の土台）
+   - 画面全高レイアウトのため html/body を 100% 高さに
+   - デフォルト余白を消し、フォントと背景色を統一
 ================================================== */
 html,
 body {
@@ -9,7 +11,9 @@ body {
 	background: #f9f9f9;
 }
 
-/* ページ共通（縦flex） */
+/* ページ共通（縦flex）
+   - header + main + footer のような縦積みを想定
+   - min-height: 100vh で「最低でも画面全高」を確保 */
 .page {
 	display: flex;
 	flex-direction: column;
@@ -18,7 +22,11 @@ body {
 
 /* ==================================================
    2. 入力エリア共通（グループ名・コード入力）
+   - 入力欄の見た目（サイズ・余白・角丸）を統一
 ================================================== */
+
+/* グループ名入力（テキスト）
+   - 横幅/高さを固定してUIの安定性を優先 */
 .group-title-area input[type="text"] {
 	width: 200px;
 	height: 36px;
@@ -28,7 +36,10 @@ body {
 	border: 1px solid #ccc;
 }
 
-/* コードエリア枠（高さはJS等で調整される想定） */
+/* コードエリア枠
+   - 画面の残り領域を埋める（flex: 1）
+   - JSで高さ調整する前提なので min-height だけ確保
+   - overflow: auto で中身が大きい時にスクロール */
 .code-area {
 	flex: 1 1 auto;
 	min-height: 150px;
@@ -38,7 +49,9 @@ body {
 	overflow: auto;
 }
 
-/* 横並びカラム */
+/* 横並びカラム（複数列の入力/表示を並べる）
+   - min-height: 0 は「子の overflow が効く」ために重要
+   - gap で列間を一定に */
 .code-columns {
 	flex: 1 1 auto;
 	min-height: 0;
@@ -47,7 +60,10 @@ body {
 	width: 100%;
 }
 
-/* 各カラム */
+/* 各カラム
+   - flex: 1 で均等割り（JSで比率変更する前提）
+   - min-width で潰れすぎを防ぐ
+   - カラム内を縦flexにして textarea が伸びるように */
 .code-column {
 	flex: 1 1 0;
 	min-width: 50px;
@@ -58,12 +74,16 @@ body {
 	color: #000;
 }
 
+/* textarea が「親の高さ」を使えるように
+   - 親がflexのときは min-height: 0 が効きやすい */
 .code-column textarea {
 	flex: 1 1 auto;
 	min-height: 0;
 }
 
-/* 入力 */
+/* 入力（input/textarea）の共通スタイル
+   - monospace でコードが崩れない
+   - box-sizing: border-box で幅計算を安全に */
 .code-column input,
 .code-column textarea {
 	width: 100%;
@@ -75,6 +95,9 @@ body {
 	border-radius: 4px;
 }
 
+/* textarea専用
+   - flex: 1 で縦に伸ばす
+   - resize: none でUI崩れ防止（リサイズは独自UIでやる想定） */
 .code-column textarea {
 	flex: 1;
 	margin-top: 4px;
@@ -82,7 +105,8 @@ body {
 }
 
 /* ==================================================
-   3. コード表示共通
+   3. コード表示共通（プレビュー/表示用）
+   - pre 相当の表示箱（折り返さず、スクロールで見る）
 ================================================== */
 .code-box {
 	flex: 1;
@@ -94,11 +118,14 @@ body {
 	font-size: 13px;
 	line-height: 1.6;
 	white-space: pre;
+	/* 改行/空白を保持（コード表示向け） */
 	overflow: auto;
+	/* 長い場合にスクロール */
 }
 
 /* ==================================================
-   4. リサイザー共通（左右・上下を統一）
+   4. リサイザー共通（左右・上下のドラッグUI）
+   - ドラッグ中は文字選択を止めて操作感を良くする
 ================================================== */
 body.resizing-active {
 	user-select: none;
@@ -106,7 +133,9 @@ body.resizing-active {
 }
 
 /* =========================
-   左右リサイザー（当たり判定太め＋中央ライン）
+   左右リサイザー
+   - width を太めにして「当たり判定」を広く
+   - 見た目は中央の細ラインだけ表示
 ========================= */
 .column-resizer {
 	width: 14px;
@@ -118,7 +147,8 @@ body.resizing-active {
 	z-index: 10;
 }
 
-/* 見た目のライン */
+/* 見た目のライン（中央に細い棒）
+   - 擬似要素にして当たり判定と見た目を分離 */
 .column-resizer::before {
 	content: "";
 	position: absolute;
@@ -132,14 +162,14 @@ body.resizing-active {
 	transition: background 0.15s ease, box-shadow 0.15s ease, width 0.15s ease;
 }
 
-/* hover：自然に強調（拡大はしない） */
+/* hover：自然に強調（操作できることを見せる） */
 .column-resizer:hover::before {
 	background: rgba(80, 140, 255, 0.55);
 	box-shadow: 0 0 0 4px rgba(80, 140, 255, 0.12);
 	width: 5px;
 }
 
-/* active / dragging */
+/* active / dragging：ドラッグ中の強調 */
 .column-resizer.active::before,
 .column-resizer.is-dragging::before {
 	background: rgba(80, 140, 255, 0.95);
@@ -148,9 +178,10 @@ body.resizing-active {
 	width: 5px;
 }
 
-
 /* =========================
-   上下リサイザー（当たり判定太め＋中央ライン）
+   上下リサイザー
+   - height を太めにして当たり判定を広く
+   - 見た目は中央の細ライン
 ========================= */
 .vertical-resizer {
 	height: 14px;
@@ -160,10 +191,11 @@ body.resizing-active {
 	position: relative;
 	background: transparent;
 	flex-shrink: 0;
+	/* 縦flex内で潰れないように */
 	z-index: 10;
 }
 
-/* 見た目のライン */
+/* 見た目のライン（横棒） */
 .vertical-resizer::before {
 	content: "";
 	position: absolute;
@@ -184,7 +216,7 @@ body.resizing-active {
 	height: 4px;
 }
 
-/* active / dragging */
+/* active / dragging：ドラッグ中 */
 .vertical-resizer.active::before,
 .vertical-resizer.is-dragging::before {
 	background: rgba(80, 140, 255, 0.95);
@@ -193,15 +225,17 @@ body.resizing-active {
 	height: 4px;
 }
 
-
 /* ==================================================
-   5. 操作ボタン共通 buttons.cssへ
+   5. 操作ボタン共通
+   - ボタン関連は buttons.css 側へ分離する方針（このファイルには置かない）
 ================================================== */
 
 
 /* ==================================================
-   6. スニペット表示共通
+   6. スニペット表示共通（右側/下側の一覧エリア想定）
 ================================================== */
+
+/* スニペット表示領域（スクロール可能なコンテナ） */
 .snippet-area {
 	flex: 1 1 auto;
 	min-height: 200px;
@@ -211,6 +245,10 @@ body.resizing-active {
 	overflow: auto;
 }
 
+/* グループ単位のコンテナ
+   - 初期は非表示（display:none）
+   - active のときだけ表示＋フェードイン
+   - pointer-events を切って誤操作を防ぐ */
 .snippet-group {
 	display: none;
 	flex-direction: column;
@@ -221,12 +259,14 @@ body.resizing-active {
 	transition: opacity 0.2s;
 }
 
+/* 表示中グループ */
 .snippet-group.active {
 	display: flex;
 	opacity: 1;
 	pointer-events: auto;
 }
 
+/* 「削除済」ラベル（テキスト表示用） */
 .deleted {
 	color: #c00;
 	font-weight: bold;
@@ -235,8 +275,10 @@ body.resizing-active {
 }
 
 /* ==================================================
-   7. グループピッカー共通
+   7. グループピッカー共通（セレクトと補助表示）
 ================================================== */
+
+/* セレクト周りをまとめた箱（薄い背景で区切る） */
 .picker-container {
 	display: flex;
 	flex-direction: column;
@@ -246,6 +288,7 @@ body.resizing-active {
 	border-radius: 8px;
 }
 
+/* グループ選択ドロップダウン */
 #group-picker {
 	width: 250px;
 	height: 36px;
@@ -255,18 +298,20 @@ body.resizing-active {
 	border: 1px solid #ccc;
 }
 
+/* 補助テキスト（小さめ・薄め） */
 #hint {
 	font-size: 0.85em;
 	color: #666;
 }
 
+/* 選択中グループ表示（強調） */
 #selected-group {
 	font-weight: bold;
 	margin-top: 5px;
 }
 
 /* ==================================================
-   8. 表示カード共通
+   8. 表示カード共通（表示エリアの枠・見た目）
 ================================================== */
 .display-card {
 	margin-top: 20px;
@@ -276,6 +321,7 @@ body.resizing-active {
 	box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
 }
 
+/* カードヘッダー（タイトル＋状態バッジなど） */
 .display-header {
 	padding: 15px;
 	border-bottom: 1px solid #f0f0f0;
@@ -284,6 +330,7 @@ body.resizing-active {
 	align-items: center;
 }
 
+/* 削除状態バッジ（表示用） */
 .status-badge.deleted {
 	background: #ffebee;
 	color: #c62828;
@@ -294,7 +341,11 @@ body.resizing-active {
 
 /* ==================================================
    論理削除（共通）
+   - .deleted が付いたカラムを「薄く」表示して判別しやすくする
+   - 復元ボタンだけは押せるように見せる（opacity/pointer-events を調整）
 ================================================== */
+
+/* 論理削除カラム全体の色を薄く */
 .code-column.deleted {
 	color: #999;
 }
@@ -314,10 +365,12 @@ body.resizing-active {
 	font-size: 0.9em;
 }
 
+/* アクションは薄く（ただし復元は例外で押せる） */
 .code-column.deleted .snippet-actions {
 	opacity: 0.6;
 }
 
+/* 復元ボタンは「押せる」ことを強調（deleted状態でも有効） */
 .code-column.deleted .btn-restore-snippet {
 	background-color: #e6f4ea;
 	color: #1e7e34;
@@ -334,7 +387,9 @@ body.resizing-active {
 	border-color: #7fc58f;
 }
 
-/* deletedでない列は黒を優先（共通化するならここ） */
+/* deletedでない列は黒を優先
+   - deleted系の継承や他CSSに負けないように !important を使用
+   - 共通化するなら「通常状態の基準」をここに置く */
 .code-column:not(.deleted),
 .code-column:not(.deleted) h4,
 .code-column:not(.deleted) pre,
@@ -342,7 +397,8 @@ body.resizing-active {
 	color: #000 !important;
 }
 
-/* textarea が flex 親の高さを正しく使うため */
+/* textarea が flex 親の高さを正しく使うため
+   - flex子の overflow が効くように min-height: 0 を付与 */
 .code-column,
 .right-column,
 .right-normal,
