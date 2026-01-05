@@ -1,4 +1,27 @@
-/build/
+# Eclipse
+.settings/
+.jsdtscope
 
-src/main/webapp/WEB-INF/lib/
+# Build outputs
+build/
+bin/
+target/
+*.class
+*.jar
+*.war
 
+# H2 database
+*.mv.db
+*.trace.db
+*.h2.db
+*.lock.db
+
+# Logs
+*.log
+logs/
+tmp/
+temp/
+
+# OS
+.DS_Store
+Thumbs.db
