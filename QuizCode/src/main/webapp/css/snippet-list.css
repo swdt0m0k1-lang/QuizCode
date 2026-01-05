@@ -1,28 +1,165 @@
 /* ==================================================
    /css/snippet-list.css
    一覧ページ（snippetList.jsp）専用
-   - ボタン見た目は /css/buttons.css に集約
-   - ここは「レイアウト」と「一覧ページ固有UI」のみ
+   責務:
+   - 一覧ページのレイアウト（左ペイン/右ペイン/ツールバー）
+   - 一覧ページ固有UI（ゴミ箱、トグル、カード、表ビュー、インライン編集）
+   重要:
+   - ボタンの見た目（色/枠/hover等）は /css/buttons.css に集約
+   - このファイルは「配置・余白・枠・背景」中心
 ================================================== */
+
+
+/* ==================================================
+   0) 変数（まずここを触る）
+   ねらい:
+   - サイズ/色/余白を :root に集約して “調整ポイント” を1箇所にする
+   - 本文は変数参照にして、後からの微調整を安全にする
+================================================== */
+:root {
+	/* --------------------------------------------------
+	   typography（文字）
+	   - ページ全体のフォント/見出しサイズ
+	-------------------------------------------------- */
+	--snip-font-family: system-ui, sans-serif;
+	--snip-h1-size: 16px;
+
+	/* --------------------------------------------------
+	   layout sizes（骨格のサイズ）
+	   - ページ高: 100vh を基準に「ヘッダ+メイン+フッタ」を縦積み
+	   - 左ペイン幅: 固定260px（右は残り全部）
+	   - 検索欄の基準幅: 420px（狭い画面では100%に落とす）
+	   - ゴミ箱高さ: 固定200px（中はスクロール）
+	-------------------------------------------------- */
+	--snip-page-height: 100vh;
+	--snip-sidebar-width: 260px;
+	--snip-toolbar-input-width: 420px;
+	--snip-trash-height: 200px;
+
+	/* --------------------------------------------------
+	   spacing（余白/間隔）
+	   - 画面の「詰まり感/ゆるさ」をここで調整できる
+	-------------------------------------------------- */
+	--snip-pad-header-y: 10px;
+	--snip-pad-header-x: 16px;
+
+	--snip-pad-toolbar-y: 10px;
+	--snip-pad-toolbar-x: 16px;
+
+	--snip-pad-sidebar-header-y: 10px;
+	--snip-pad-sidebar-header-x: 12px;
+
+	--snip-pad-list: 8px;
+
+	--snip-pad-content-header-y: 10px;
+	--snip-pad-content-header-x: 12px;
+
+	--snip-pad-content-body: 12px;
+
+	/* gap: ボタン群/行/カードなどの間隔（よく使う値を揃える） */
+	--snip-gap-8: 8px;
+	--snip-gap-10: 10px;
+	--snip-gap-12: 12px;
+
+	/* --------------------------------------------------
+	   borders（枠線）
+	   - “濃い枠(ヘッダ)” と “薄い枠(区切り)” を分ける
+	-------------------------------------------------- */
+	--snip-border-header: #ddd;
+	--snip-border-soft: #eee;
+	--snip-border-card: #ddd;
+	--snip-border-preview: #e6e6e6;
+
+	/* --------------------------------------------------
+	   backgrounds（背景色）
+	   - hover/active、ゴミ箱、セクション見出しなど
+	-------------------------------------------------- */
+	--snip-bg-hover: #f4f4f4;
+	--snip-bg-active: #eaeaea;
+
+	--snip-bg-trash: #fafafa;
+	--snip-bg-section-title: #f3f3f3;
+
+	/* 削除済トーン（カード/表で共通） */
+	--snip-bg-card-deleted: #f3f3f3;
+	--snip-border-card-deleted: #e2e2e2;
+
+	/* コード表示（プレビュー） */
+	--snip-bg-preview: #fafafa;
+
+	/* トグル（リンクUI）の見た目 */
+	--snip-bg-toggle: #fff;
+	--snip-bg-toggle-hover: #f7f7f7;
+	--snip-bg-toggle-active: #111;
+
+	/* 表ビュー */
+	--snip-bg-table-head: #fafafa;
+	--snip-bg-table-hover: #f7f7f7;
+
+	/* --------------------------------------------------
+	   text / opacity（文字の薄さ）
+	   - メタ情報・補足など “薄く見せたい” 場所の統一
+	-------------------------------------------------- */
+	--snip-muted-opacity-75: .75;
+	--snip-muted-opacity-70: .7;
+	--snip-muted-opacity-85: .85;
+
+	/* --------------------------------------------------
+	   radii（角丸）
+	   - 8/10/12 を基本にして統一感を出す
+	-------------------------------------------------- */
+	--snip-radius-8: 8px;
+	--snip-radius-10: 10px;
+	--snip-radius-12: 12px;
+	--snip-radius-pill: 999px;
+
+	/* --------------------------------------------------
+	   table（表の文字）
+	-------------------------------------------------- */
+	--snip-table-font-size: 13px;
+
+	/* --------------------------------------------------
+	   code preview（コード表示）
+	   - 等幅フォント、文字サイズ、行間、最大高さ
+	-------------------------------------------------- */
+	--snip-mono-font: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+	--snip-code-font-size: 12px;
+	--snip-code-line-height: 1.4;
+	--snip-preview-max-height: 320px;
+
+	/* --------------------------------------------------
+	   inline editor（一覧内編集UI）
+	-------------------------------------------------- */
+	--snip-inline-textarea-height: 260px;
+
+	/* --------------------------------------------------
+	   badge（小さな表示バッジ）
+	-------------------------------------------------- */
+	--snip-badge-font-size: 12px;
+}
+
 
 /* ==================================================
    1) ページ骨格
+   - body: 基本フォント/余白リセット
+   - .page: 100vh を使い「ヘッダ + メイン」を縦に積む
 ================================================== */
 body.snippet-list-page {
 	margin: 0;
 	height: 100%;
-	font-family: system-ui, sans-serif;
+	font-family: var(--snip-font-family);
 }
 
 .snippet-list-page .page {
-	height: 100vh;
+	height: var(--snip-page-height);
 	display: flex;
 	flex-direction: column;
 }
 
+/* ヘッダー: タイトル + 右側の要素（例: 戻る/補助リンクなど） */
 .snippet-list-page .header {
-	padding: 10px 16px;
-	border-bottom: 1px solid #ddd;
+	padding: var(--snip-pad-header-y) var(--snip-pad-header-x);
+	border-bottom: 1px solid var(--snip-border-header);
 	display: flex;
 	justify-content: space-between;
 	align-items: center;
@@ -30,56 +167,69 @@ body.snippet-list-page {
 
 .snippet-list-page .header h1 {
 	margin: 0;
-	font-size: 16px;
+	font-size: var(--snip-h1-size);
 }
+
 
 /* ==================================================
    2) ツールバー
+   - 検索・トグル・ボタンなどが入る操作領域
+   - gridで縦方向の段組みを作り、rowで横並び＋折返し
 ================================================== */
 .snippet-list-page .toolbar {
-	padding: 10px 16px;
-	border-bottom: 1px solid #eee;
+	padding: var(--snip-pad-toolbar-y) var(--snip-pad-toolbar-x);
+	border-bottom: 1px solid var(--snip-border-soft);
 	display: grid;
-	gap: 8px;
+	gap: var(--snip-gap-8);
 }
 
+/* 1行分の並び（横幅が足りないと折り返す） */
 .snippet-list-page .toolbar .row {
 	display: flex;
-	gap: 10px;
+	gap: var(--snip-gap-10);
 	align-items: center;
 	flex-wrap: wrap;
 }
 
+/* 検索欄の基準幅（レスポンシブで後ほど100%に落ちる） */
 .snippet-list-page .toolbar input[type="text"] {
-	width: 420px;
+	width: var(--snip-toolbar-input-width);
 	padding: 4px 6px;
 }
 
+
 /* ==================================================
    3) レイアウト（左ペイン + 右ペイン）
+   ポイント:
+   - gridで「左固定幅 / 右可変」を安定させる
+   - min-height:0 は “中だけスクロール” を成立させる重要条件
 ================================================== */
 .snippet-list-page .main {
 	flex: 1;
 	min-height: 0;
 	display: grid;
-	grid-template-columns: 260px 1fr;
+	grid-template-columns: var(--snip-sidebar-width) 1fr;
 }
 
+/* 左ペイン: カテゴリ/グループ一覧 + ゴミ箱 */
 .snippet-list-page .sidebar {
-	border-right: 1px solid #eee;
+	border-right: 1px solid var(--snip-border-soft);
 	display: flex;
 	flex-direction: column;
 	min-height: 0;
 }
 
 /* --- 左ペイン：上（通常リスト）＋下（固定ゴミ箱） --- */
+
+/* 左ペインの見出し（固定） */
 .snippet-list-page .sidebar-header {
-	padding: 10px 12px;
-	border-bottom: 1px solid #eee;
+	padding: var(--snip-pad-sidebar-header-y) var(--snip-pad-sidebar-header-x);
+	border-bottom: 1px solid var(--snip-border-soft);
 	font-weight: 700;
 	flex: 0 0 auto;
 }
 
+/* 左ペイン本体: 上下に分割してスクロール領域を作る */
 .snippet-list-page .sidebar-body {
 	flex: 1;
 	min-height: 0;
@@ -87,34 +237,38 @@ body.snippet-list-page {
 	flex-direction: column;
 }
 
+/* 通常リスト: 伸びてスクロール */
 .snippet-list-page .group-list {
-	padding: 8px;
+	padding: var(--snip-pad-list);
 	overflow: auto;
 	flex: 1;
 	min-height: 0;
 }
 
+/* ゴミ箱: 高さ固定、内部スクロール */
 .snippet-list-page .trash {
-	flex: 0 0 200px;
-	border-top: 1px solid #eee;
-	padding: 8px;
-	background: #fafafa;
+	flex: 0 0 var(--snip-trash-height);
+	border-top: 1px solid var(--snip-border-soft);
+	padding: var(--snip-pad-list);
+	background: var(--snip-bg-trash);
 	display: flex;
 	flex-direction: column;
 	min-height: 0;
 }
 
+/* ゴミ箱タイトル: 左に文字、右に小UI（例: 件数/ボタン） */
 .snippet-list-page .trash-title {
 	margin: 6px 6px 6px;
 	font-size: 12px;
-	opacity: .85;
+	opacity: var(--snip-muted-opacity-85);
 	font-weight: 800;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: 8px;
+	gap: var(--snip-gap-8);
 }
 
+/* ゴミ箱リスト: 縦に詰める（gapで間隔） */
 .snippet-list-page .trash-list {
 	overflow: auto;
 	min-height: 0;
@@ -122,19 +276,25 @@ body.snippet-list-page {
 	gap: 6px;
 }
 
+
 /* ==================================================
    4) 左ペインのリスト（カテゴリ/グループ）
+   - .cat-title: カテゴリの見出し
+   - .group: グループ1行（リンク/クリック領域）
+   - .active: 選択中
+   - .is-empty: 空グループ（選べない見た目）
 ================================================== */
 .snippet-list-page .cat-title {
 	margin: 10px 6px 6px;
 	font-size: 12px;
-	opacity: .75;
+	opacity: var(--snip-muted-opacity-75);
 	font-weight: 700;
 }
 
+/* グループ行: 右側に件数等が出せる想定で space-between */
 .snippet-list-page .group {
 	padding: 8px 10px;
-	border-radius: 8px;
+	border-radius: var(--snip-radius-8);
 	display: flex;
 	justify-content: space-between;
 	cursor: pointer;
@@ -142,32 +302,39 @@ body.snippet-list-page {
 	color: inherit;
 }
 
+/* hover: 押せる要素であることを伝える */
 .snippet-list-page .group:hover {
-	background: #f4f4f4;
+	background: var(--snip-bg-hover);
 }
 
+/* active: 選択状態を明確化 */
 .snippet-list-page .group.active {
-	background: #eaeaea;
+	background: var(--snip-bg-active);
 	font-weight: 700;
 }
 
+/* is-empty: “あるけど使えない” を薄さで表現 */
 .snippet-list-page .group.is-empty {
 	opacity: .5;
 	cursor: default;
 }
 
-/* ゴミ箱内のアイテム */
+/* ゴミ箱内のアイテムは「カード感」を追加 */
 .snippet-list-page .trash .group {
 	background: #fff;
-	border: 1px solid #eee;
+	border: 1px solid var(--snip-border-soft);
 }
 
 .snippet-list-page .trash .group:hover {
 	background: #f2f2f2;
 }
 
+
 /* ==================================================
    5) 右ペイン（コンテンツ）
+   - header: タイトル/アクション類（折返し対応）
+   - body: 本文だけスクロール
+   - cards: 常にカード表示（切替廃止）
 ================================================== */
 .snippet-list-page .content {
 	display: flex;
@@ -175,17 +342,19 @@ body.snippet-list-page {
 	min-height: 0;
 }
 
+/* 右ペイン上部（行が増えても折返し） */
 .snippet-list-page .content-header {
-	padding: 10px 12px;
-	border-bottom: 1px solid #eee;
+	padding: var(--snip-pad-content-header-y) var(--snip-pad-content-header-x);
+	border-bottom: 1px solid var(--snip-border-soft);
 	display: flex;
 	justify-content: space-between;
-	gap: 10px;
+	gap: var(--snip-gap-10);
 	flex-wrap: wrap;
 }
 
+/* 本文: ここだけスクロール */
 .snippet-list-page .content-body {
-	padding: 12px;
+	padding: var(--snip-pad-content-body);
 	overflow: auto;
 }
 
@@ -193,33 +362,36 @@ body.snippet-list-page {
 	margin-bottom: 18px;
 }
 
+/* セクションの見出し（背景付きバー） */
 .snippet-list-page .section-title {
-	background: #f3f3f3;
+	background: var(--snip-bg-section-title);
 	padding: 8px 10px;
-	border-radius: 10px;
+	border-radius: var(--snip-radius-10);
 	font-weight: 700;
 	display: flex;
 	justify-content: space-between;
 	align-items: center;
-	gap: 10px;
+	gap: var(--snip-gap-10);
 }
 
+/* セクションの補足（薄めの小文字） */
 .snippet-list-page .section-sub {
 	margin-top: 10px;
 	font-size: 12px;
-	opacity: .75;
+	opacity: var(--snip-muted-opacity-75);
 }
 
-/* ★カードは常に表示（切替廃止） */
+/* カード群: 1件ずつ縦に並べる */
 .snippet-list-page .cards {
 	margin-top: 10px;
 	display: grid;
-	gap: 10px;
+	gap: var(--snip-gap-10);
 }
 
+/* 1カード（スニペット1件想定） */
 .snippet-list-page .card {
-	border: 1px solid #ddd;
-	border-radius: 12px;
+	border: 1px solid var(--snip-border-card);
+	border-radius: var(--snip-radius-12);
 	padding: 10px 12px;
 }
 
@@ -228,33 +400,35 @@ body.snippet-list-page {
 	margin-bottom: 6px;
 }
 
+/* メタ情報（更新日/IDなど） */
 .snippet-list-page .card-meta {
 	font-size: 12px;
-	opacity: .75;
+	opacity: var(--snip-muted-opacity-75);
 	display: flex;
-	gap: 12px;
+	gap: var(--snip-gap-12);
 	flex-wrap: wrap;
 }
 
+/* カード内アクション（ボタンの並びだけ） */
 .snippet-list-page .card-actions {
 	margin-top: 8px;
 	display: flex;
-	gap: 8px;
+	gap: var(--snip-gap-8);
 	flex-wrap: wrap;
 }
 
-/* フッター */
+/* フッター: 画面下の軽い補足 */
 .snippet-list-page .footer {
 	padding: 6px 12px;
-	border-top: 1px solid #eee;
+	border-top: 1px solid var(--snip-border-soft);
 	font-size: 12px;
-	opacity: .7;
+	opacity: var(--snip-muted-opacity-70);
 }
 
-/* 共通ユーティリティ */
+/* 共通ユーティリティ（このページ内だけ） */
 .snippet-list-page .muted {
 	font-size: 12px;
-	opacity: .7;
+	opacity: var(--snip-muted-opacity-70);
 }
 
 .snippet-list-page .link {
@@ -266,63 +440,70 @@ body.snippet-list-page {
 	text-decoration: underline;
 }
 
+
 /* ==================================================
    6) ボタンの“配置だけ”
-   ※ 見た目は buttons.css（.btn / .btn--primary...）へ
+   ※ 見た目は buttons.css（.btn / .btn--primary...）
 ================================================== */
 .snippet-list-page .content-actions {
 	display: flex;
 	align-items: center;
 	justify-content: flex-end;
-	gap: 8px;
+	gap: var(--snip-gap-8);
 	flex-wrap: wrap;
 }
 
+/* モード表示（例: allMode / cardMode などの状態バッジ） */
 .snippet-list-page .content-actions .mode-badge {
-	font-size: 12px;
-	opacity: .75;
+	font-size: var(--snip-badge-font-size);
+	opacity: var(--snip-muted-opacity-75);
 	padding: 4px 8px;
-	border: 1px solid #eee;
-	border-radius: 999px;
-	background: #fafafa;
+	border: 1px solid var(--snip-border-soft);
+	border-radius: var(--snip-radius-pill);
+	background: var(--snip-bg-trash);
 }
 
+/* 右側ボタン群（横並び + 折返し） */
 .snippet-list-page .btn-group {
 	display: flex;
 	align-items: center;
-	gap: 8px;
+	gap: var(--snip-gap-8);
 	flex-wrap: wrap;
 }
 
+/* ボタン群の区切り線（見た目だけ） */
 .snippet-list-page .btn-sep {
 	width: 1px;
 	height: 22px;
-	background: #eee;
+	background: var(--snip-border-soft);
 	margin: 0 2px;
 }
 
-/* グループ名インライン編集 */
+/* グループ名のインライン編集入力（幅は可変） */
 #groupTitleInput {
-	width: min(420px, 45vw);
+	width: min(var(--snip-toolbar-input-width), 45vw);
 	margin: 0 8px;
 	padding: 6px 10px;
-	border-radius: 10px;
+	border-radius: var(--snip-radius-10);
 	border: 1px solid rgba(0, 0, 0, .2);
 }
 
+
 /* ==================================================
    7) 削除済み表示トグル（リンク）
+   - aタグでもボタンに見えるUI
+   - is-active で「今どっちか」がすぐ分かる
 ================================================== */
 .snippet-list-page .toggle-bar {
 	display: inline-flex;
-	gap: 8px;
+	gap: var(--snip-gap-8);
 	flex-wrap: wrap;
 	align-items: center;
 }
 
 .snippet-list-page .toggle-label {
 	font-size: 12px;
-	opacity: .75;
+	opacity: var(--snip-muted-opacity-75);
 	margin-right: 4px;
 }
 
@@ -331,9 +512,9 @@ body.snippet-list-page {
 	align-items: center;
 	justify-content: center;
 	padding: 6px 10px;
-	border-radius: 10px;
-	border: 1px solid #ddd;
-	background: #fff;
+	border-radius: var(--snip-radius-10);
+	border: 1px solid var(--snip-border-header);
+	background: var(--snip-bg-toggle);
 	cursor: pointer;
 	font-size: 12px;
 	line-height: 1.2;
@@ -343,26 +524,31 @@ body.snippet-list-page {
 }
 
 .snippet-list-page .toggle-btn:hover {
-	background: #f7f7f7;
+	background: var(--snip-bg-toggle-hover);
 }
 
+/* 選択中は黒背景（状態の現在地を強調） */
 .snippet-list-page .toggle-btn.is-active {
-	background: #111;
+	background: var(--snip-bg-toggle-active);
 	color: #fff;
-	border-color: #111;
+	border-color: var(--snip-bg-toggle-active);
 }
 
 .snippet-list-page .toggle-help {
 	font-size: 12px;
-	opacity: .7;
+	opacity: var(--snip-muted-opacity-70);
 }
+
 
 /* ==================================================
    8) 削除済スニペットの視覚区別
+   ねらい:
+   - 削除済は薄く（背景/枠/文字）
+   - ただし復元/完全削除ボタンは薄くしない（主アクション）
 ================================================== */
 .snippet-list-page .card.is-deleted {
-	background: #f3f3f3;
-	border-color: #e2e2e2;
+	background: var(--snip-bg-card-deleted);
+	border-color: var(--snip-border-card-deleted);
 }
 
 .snippet-list-page .card.is-deleted .card-title {
@@ -374,105 +560,119 @@ body.snippet-list-page {
 	opacity: .5;
 }
 
-/* 削除済カード内の「通常ボタン」は薄く（見た目だけ） */
+/* 削除済カード内の “通常ボタン” を薄く（見た目だけ） */
 .snippet-list-page .card.is-deleted .card-actions .btn--secondary {
 	opacity: .45;
 	filter: grayscale(1);
 }
 
-/* 復元・完全削除はクリアに */
+/* 復元・完全削除はクリア（薄くしない） */
 .snippet-list-page .card.is-deleted .card-actions .btn-restore-snippet,
 .snippet-list-page .card.is-deleted .card-actions .btn-hard-delete-snippet {
 	opacity: 1;
 	filter: none;
 }
 
-/* hover は通常どおり（見た目だけ微調整したい場合） */
+/* hover は通常どおり（必要ならここで微調整） */
 .snippet-list-page .card.is-deleted .card-actions .btn-restore-snippet:hover,
 .snippet-list-page .card.is-deleted .card-actions .btn-hard-delete-snippet:hover {
-	background: #f7f7f7;
+	background: var(--snip-bg-toggle-hover);
 }
+
 
 /* ==================================================
    9) スニペット表示（展開エリア）
+   - コード表示用: 等幅 + pre + スクロール
+   - max-height でページが伸びすぎないようにする
 ================================================== */
 .snippet-list-page .snippet-preview {
 	margin-top: 10px;
 	padding: 10px;
-	border: 1px solid #e6e6e6;
-	border-radius: 10px;
-	background: #fafafa;
+	border: 1px solid var(--snip-border-preview);
+	border-radius: var(--snip-radius-10);
+	background: var(--snip-bg-preview);
 
 	width: 100%;
 	box-sizing: border-box;
 
 	white-space: pre;
 	overflow: auto;
-	max-height: 320px;
+	max-height: var(--snip-preview-max-height);
 
-	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-	font-size: 12px;
-	line-height: 1.4;
+	font-family: var(--snip-mono-font);
+	font-size: var(--snip-code-font-size);
+	line-height: var(--snip-code-line-height);
 }
+
 
 /* ==================================================
    10) 一覧内インライン編集
+   - 編集フォームをカードとは別ブロックで見せる
+   - 2列グリッド（狭い画面ではレスポンシブで1列へ）
 ================================================== */
 .snippet-list-page .inline-editor {
-	border: 1px solid #eee;
-	border-radius: 12px;
+	border: 1px solid var(--snip-border-soft);
+	border-radius: var(--snip-radius-12);
 	padding: 10px 12px;
 	background: #fff;
 	margin-bottom: 12px;
 }
 
+/* ヘッダ: 左タイトル / 右ボタン群 */
 .snippet-list-page .inline-editor__head {
 	display: flex;
 	justify-content: space-between;
 	align-items: center;
-	gap: 10px;
+	gap: var(--snip-gap-10);
 	margin-bottom: 10px;
 }
 
+/* ボタン群の並びだけ（見た目はbuttons.css） */
 .snippet-list-page .inline-editor__actions {
 	display: flex;
-	gap: 8px;
+	gap: var(--snip-gap-8);
 	flex-wrap: wrap;
 }
 
+/* 2列グリッド */
 .snippet-list-page .inline-editor__grid {
 	display: grid;
 	grid-template-columns: 1fr 1fr;
-	gap: 10px;
+	gap: var(--snip-gap-10);
 	min-height: 0;
 }
 
 .snippet-list-page .inline-editor__col input[type="text"] {
 	width: 100%;
 	padding: 6px 8px;
-	border: 1px solid #ddd;
-	border-radius: 10px;
+	border: 1px solid var(--snip-border-card);
+	border-radius: var(--snip-radius-10);
 	box-sizing: border-box;
 	margin-bottom: 8px;
 }
 
+/* コード入力: 等幅 + 行間 + 縦リサイズ */
 .snippet-list-page .inline-editor__col textarea {
 	width: 100%;
-	height: 260px;
+	height: var(--snip-inline-textarea-height);
 	padding: 8px;
-	border: 1px solid #ddd;
-	border-radius: 10px;
+	border: 1px solid var(--snip-border-card);
+	border-radius: var(--snip-radius-10);
 	box-sizing: border-box;
 
-	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-	font-size: 12px;
-	line-height: 1.4;
+	font-family: var(--snip-mono-font);
+	font-size: var(--snip-code-font-size);
+	line-height: var(--snip-code-line-height);
 
 	resize: vertical;
 }
 
+
 /* ==================================================
-   11) レスポンシブ
+   11) レスポンシブ（狭い画面向け）
+   - 検索欄は100%
+   - 右ヘッダは縦積み
+   - インライン編集は1列へ
 ================================================== */
 @media (max-width: 780px) {
 	.snippet-list-page .toolbar input[type="text"] {
@@ -493,37 +693,45 @@ body.snippet-list-page {
 	}
 }
 
+
 /* ==================================================
    12) 表（Excel風）ビュー
-   - allMode のときだけ JSP が .table-view を出すので、
-     CSSは「見た目」だけ。表示/非表示の切替はしない。
+   前提:
+   - allMode のときだけ JSP が .snip-table を出力
+   - CSSは見た目だけ（表示/非表示切替はしない）
+   ポイント:
+   - thead を sticky にしてヘッダ固定
+   - 長いタイトルは ellipsis
 ================================================== */
 .snippet-list-page .snip-table {
 	width: 100%;
 	border-collapse: collapse;
-	font-size: 13px;
+	font-size: var(--snip-table-font-size);
 }
 
 .snippet-list-page .snip-table th,
 .snippet-list-page .snip-table td {
-	border: 1px solid #e6e6e6;
+	border: 1px solid var(--snip-border-preview);
 	padding: 8px 10px;
 	vertical-align: middle;
 }
 
+/* ヘッダ固定（スクロールしても残る） */
 .snippet-list-page .snip-table thead th {
 	position: sticky;
 	top: 0;
-	background: #fafafa;
+	background: var(--snip-bg-table-head);
 	z-index: 1;
 	text-align: left;
 	font-weight: 700;
 }
 
+/* 行hover（読みやすさ） */
 .snippet-list-page .snip-table tbody tr:hover {
-	background: #f7f7f7;
+	background: var(--snip-bg-table-hover);
 }
 
+/* タイトル列: 省略表示 */
 .snippet-list-page .snip-table .cell-title {
 	max-width: 520px;
 	white-space: nowrap;
@@ -531,12 +739,14 @@ body.snippet-list-page {
 	text-overflow: ellipsis;
 }
 
+/* 操作列: 折り返さない */
 .snippet-list-page .snip-table .cell-actions {
 	white-space: nowrap;
 }
 
+/* 削除済み行: 薄いトーン */
 .snippet-list-page .snip-table tr.is-deleted {
-	background: #f3f3f3;
+	background: var(--snip-bg-card-deleted);
 	opacity: .75;
 }
 
@@ -546,8 +756,9 @@ body.snippet-list-page {
 	background: #fff;
 }
 
+/* 表ビューのプレビューは枠を表に馴染ませる */
 .snippet-list-page .snip-table .preview-row .snippet-preview {
 	border: none;
-	border-top: 1px solid #e6e6e6;
+	border-top: 1px solid var(--snip-border-preview);
 	border-radius: 0;
 }
